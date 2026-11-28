@@ -32,9 +32,9 @@ const MENU_ITEMS = [
 ];
 
 const SOCIAL_LINKS = [
-    { id: 'twitter', icon: 'twitter', url: 'https://twitter.com/datariot_xyz', color: '#FFFFFF' },
-    { id: 'discord', icon: 'discord', url: 'https://discord.gg/SKWCux4bb', color: '#FFFFFF' },
-    { id: 'instagram', icon: 'instagram', url: 'https://instagram.com/datariot.xyz', color: '#FFFFFF' },
+    { id: 'twitter', icon: 'twitter', url: 'https://x.com/datariot_xyz', color: '#FFFFFF' },
+    { id: 'discord', icon: 'discord', url: 'https://discord.gg/W2aCyTU4R', color: '#FFFFFF' },
+    { id: 'instagram', icon: 'instagram', url: 'https://www.instagram.com/datariotai?cnvx=MjY2N2x0OGQyMHRo', color: '#FFFFFF' },
 ];
 
 export function SideMenu({ isOpen, onClose }: SideMenuProps) {

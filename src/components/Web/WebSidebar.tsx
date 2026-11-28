@@ -400,13 +400,13 @@ export const WebSidebar = () => {
 
                 {expanded && (
                     <View style={styles.socialRow}>
-                        <Pressable onPress={() => window.open('https://twitter.com/datariot_xyz', '_blank')} style={styles.socialIcon}>
+                        <Pressable onPress={() => window.open('https://x.com/datariot_xyz', '_blank')} style={styles.socialIcon}>
                             <FontAwesome5 name="twitter" size={13} color={theme.colors.text.muted} />
                         </Pressable>
-                        <Pressable onPress={() => window.open('https://discord.gg/SKWCux4bb', '_blank')} style={styles.socialIcon}>
+                        <Pressable onPress={() => window.open('https://discord.gg/W2aCyTU4R', '_blank')} style={styles.socialIcon}>
                             <FontAwesome5 name="discord" size={13} color={theme.colors.text.muted} />
                         </Pressable>
-                        <Pressable onPress={() => window.open('https://instagram.com/datariot.xyz', '_blank')} style={styles.socialIcon}>
+                        <Pressable onPress={() => window.open('https://www.instagram.com/datariotai?cnvx=MjY2N2x0OGQyMHRo', '_blank')} style={styles.socialIcon}>
                             <FontAwesome5 name="instagram" size={13} color={theme.colors.text.muted} />
                         </Pressable>
                         <Pressable onPress={toggleTheme} style={styles.socialIcon}>
