@@ -85,7 +85,7 @@ const QUICK_SHORTCUTS: readonly {
 }[] = [
     { label: 'Inbox', detail: 'Direct conversations', icon: 'message-square', route: '/inbox' },
     { label: 'Saved clips', detail: 'Your bookmarked library', icon: 'bookmark', route: '/profile?tab=saved' },
-    { label: 'Discover', detail: 'Active debates & topics', icon: 'compass', route: '/discover' },
+    { label: 'Insights', detail: 'Sourced deep dives', icon: 'book-open', route: '/insights' },
 ];
 
 export function NotificationRow({
@@ -327,7 +327,7 @@ export default function NotificationsScreen() {
             {!!user ? (
                 <Pressable
                     accessibilityRole="button"
-                    onPress={() => router.push('/discover')}
+                    onPress={() => router.push('/insights')}
                     style={[styles.emptyAction, { backgroundColor: p.isDark ? '#1E2C40' : '#E6EFFC' }]}
                 >
                     <Text style={[styles.emptyActionLabel, { color: ink }]}>Find your people</Text>

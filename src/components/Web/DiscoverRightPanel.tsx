@@ -20,6 +20,8 @@ interface DiscoverRightPanelProps {
     onSelectTopic: (topic: any) => void;
     creators?: RecommendedUser[];
     topics?: TopicItem[];
+    /** Heading over the topic list; the debate page called them hubs. */
+    topicsTitle?: string;
 }
 
 const DEFAULT_TOPICS: TopicItem[] = [
@@ -35,6 +37,7 @@ export function DiscoverRightPanel({
     onSelectTopic,
     creators = [],
     topics = DEFAULT_TOPICS,
+    topicsTitle = 'Trending Hubs',
 }: DiscoverRightPanelProps) {
     const p = usePalette();
     const router = useRouter();
@@ -87,7 +90,7 @@ export function DiscoverRightPanel({
                 <View style={styles.brandRow}>
                     <Ionicons name="flame-outline" size={18} color={accent} />
                     <Text accessibilityRole="header" aria-level={2} style={[styles.cardHeader, { color: p.text }]}>
-                        Trending Hubs
+                        {topicsTitle}
                     </Text>
                 </View>
 

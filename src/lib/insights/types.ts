@@ -1,114 +1,79 @@
-export type EpistemicKind = 'fact' | 'hypothesis' | 'opinion';
+/**
+ * Datariot Insights: long-form editorial pieces.
+ *
+ * Every factual sentence in an article is a `claim` that carries an evidence level and the
+ * sources it rests on, so the page can show readers what is settled, what is still being
+ * tested and what is our own view. `tests/insights-content.test.mjs` enforces the rules.
+ */
 
-export type InsightCategory =
-    | 'Health & Biology'
-    | 'Neuroscience'
-    | 'Sport & Performance'
-    | 'Health'
-    | 'Psychology'
-    | 'AI & Tech'
-    | 'Economics'
-    | 'Science';
+/** established: replicated or consensus · hypothesis: supported but still tested · opinion: Datariot Editorial's view */
+export type EvidenceLevel = 'established' | 'hypothesis' | 'opinion';
 
-export type InsightTopicKey =
-    | 'all'
-    | 'biology-health'
-    | 'mind-neuroscience'
-    | 'sport-performance'
-    | 'tech-economics';
+export type InsightCategoryId = 'health' | 'neuroscience' | 'sport' | 'psychology' | 'economics' | 'technology' | 'science';
 
 export interface InsightSource {
     id: string;
-    number: number;
     authors: string;
     year: number;
     title: string;
-    journal: string;
-    doiOrId: string;
+    venue: string;
     url: string;
-    finding: string;
+    kind: 'study' | 'meta-analysis' | 'review' | 'consensus' | 'report';
 }
 
-export interface EpistemicClaim {
-    id: string;
-    kind: EpistemicKind;
-    statement: string;
-    detail: string;
-    sourceNumbers: number[];
-}
+export type InsightBlock =
+    | { kind: 'heading'; text: string }
+    | { kind: 'text'; text: string; cite?: string[] }
+    | { kind: 'claim'; level: EvidenceLevel; text: string; cite?: string[] }
+    | { kind: 'figure' };
 
-export interface InsightMetric {
+export interface InsightStat {
     value: string;
-    unit?: string;
     label: string;
-    sourceNumber: number;
+    cite: string[];
 }
 
-export interface InsightChartDatum {
-    label: string;
-    value: number;
-    secondaryValue?: number;
-    displayValue: string;
-    note?: string;
-}
-
-export interface InsightChartSpec {
+/** A single-series bar figure: bars always grow from zero so lengths stay honest. */
+export interface InsightBarFigure {
+    type: 'bars';
     title: string;
-    subtitle: string;
-    unit: string;
-    primaryLabel: string;
-    secondaryLabel?: string;
-    sourceNumber: number;
-    data: InsightChartDatum[];
+    caption: string;
+    bars: { label: string; value: number; display: string; highlight?: boolean }[];
+    note: string;
+    cite: string[];
 }
 
-export interface InsightSection {
-    heading: string;
-    paragraphs: string[];
-    takeaway?: string;
+/** A schematic, not measured data: how a signal moves in each situation. */
+export interface InsightSignalFigure {
+    type: 'signal';
+    title: string;
+    caption: string;
+    rows: { label: string; direction: 'up' | 'flat' | 'down'; text: string }[];
+    note: string;
+    cite: string[];
 }
 
-export interface InsightViewpoint {
-    id: string;
-    author: string;
-    handle: string;
-    tag: 'Counter-evidence' | 'Context' | 'Perspective';
-    text: string;
-    videoTitle?: string;
-    videoDuration?: string;
-    createdAt: string;
-}
+export type InsightFigure = InsightBarFigure | InsightSignalFigure;
 
-export interface InsightArticle {
+export interface Insight {
     slug: string;
-    category: InsightCategory;
-    topicKey: Exclude<InsightTopicKey, 'all'>;
+    category: InsightCategoryId;
     title: string;
-    subtitle: string;
-    summary: string;
-    readTimeMinutes: number;
+    dek: string;
+    /** The answer in three sentences or fewer, shown before the article. */
+    shortAnswer: string;
     publishedAt: string;
-    author: string;
-    editorialNote: string;
-    medicalSourceCheck?: boolean;
-    featured?: boolean;
-    accentColor: string;
-    coverAssetKey:
-        | 'testosterone'
-        | 'dopamine'
-        | 'endurance'
-        | 'sleep'
-        | 'intelligence'
-        | 'scaling'
-        | 'loss-aversion'
-        | 'energy';
-    metrics: InsightMetric[];
-    chart: InsightChartSpec;
-    sections: InsightSection[];
-    claims: EpistemicClaim[];
+    reviewedAt: string;
+    /** An Ionicons glyph name for the cover. */
+    icon: string;
+    stats: InsightStat[];
+    figure: InsightFigure;
+    body: InsightBlock[];
     sources: InsightSource[];
-    orvelisPrompts: string[];
-    relatedReelUrls: string[];
-    viewpoints: InsightViewpoint[];
-    tags: string[];
+    /** Words used to find related Datariot clips. */
+    relatedTerms: string[];
+    /** The tag a video response carries so it shows up under the article. */
+    responseTag: string;
+    responsePrompt: string;
+    orvelisQuestions: string[];
 }

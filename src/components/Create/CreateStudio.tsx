@@ -8,6 +8,8 @@ interface CreateStudioProps {
     busy?: boolean;
     bottomInset?: number;
     signedIn?: boolean;
+    /** Title of the Insights article the clip responds to, when the creator came from one. */
+    respondingTo?: string;
 }
 
 /**

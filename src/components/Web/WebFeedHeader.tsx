@@ -25,7 +25,7 @@ export function WebFeedHeader({ tabs, activeTab, onTabPress, isFocused, hideSear
     const [searchFocused, setSearchFocused] = useState(false);
     const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
     const searchValue = searchQuery ?? query;
-    const searchLabel = onSearchChange ? 'Search Arena' : 'Search debates';
+    const searchLabel = onSearchChange ? 'Search Arena' : 'Search Insights or @people';
 
     useEffect(() => {
         if (hideSearch || !isFocused || typeof document === 'undefined') return;
@@ -47,7 +47,7 @@ export function WebFeedHeader({ tabs, activeTab, onTabPress, isFocused, hideSear
             return;
         }
         const q = query.trim();
-        router.push(q ? { pathname: '/discover', params: { q } } : '/discover');
+        router.push(q ? { pathname: '/insights', params: { q } } : '/insights');
     };
 
     return (

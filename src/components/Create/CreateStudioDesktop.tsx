@@ -11,6 +11,7 @@ interface Props {
     busy?: boolean;
     bottomInset?: number;
     signedIn?: boolean;
+    respondingTo?: string;
 }
 
 const BENEFITS = [
@@ -25,7 +26,7 @@ const TIPS = [
     { number: '03', title: 'Leave a question open.', text: 'Give viewers a reason to join in, share a take or ask for more.' },
 ];
 
-export function CreateStudioDesktop({ onVideo, onThesis, busy = false, bottomInset = 0, signedIn = true }: Props) {
+export function CreateStudioDesktop({ onVideo, onThesis, busy = false, bottomInset = 0, signedIn = true, respondingTo }: Props) {
     const p = usePalette();
     const { width } = useWindowDimensions();
     const isMobile = width < 768;
@@ -58,6 +59,11 @@ export function CreateStudioDesktop({ onVideo, onThesis, busy = false, bottomIns
                     <Text accessibilityRole="header" aria-level={1} style={[s.headline, bold, { color: ink, fontSize: isMobile ? 36 : roomy ? 70 : 55, lineHeight: isMobile ? 40 : roomy ? 74 : 60 }]}>You know something{`\n`}worth sharing.</Text>
                     <Text style={[s.heroSub, font, { color: muted, fontSize: isMobile ? 14 : 16, lineHeight: isMobile ? 22 : 25 }]}>A discovery. A useful skill. A different way to see things.{`\n`}Bring it to people who want to understand more.</Text>
                 </View>
+
+                {!!respondingTo && <View style={[s.responding, { backgroundColor: p.isDark ? '#141A24' : '#EEF3FA' }]}>
+                    <Feather name="book-open" size={17} color={ink} />
+                    <Text style={[s.respondingText, medium, { color: ink }]}>Responding to “{respondingTo}”. Your clip will be tagged so it appears under the article.</Text>
+                </View>}
 
                 <View style={[s.workspace, wide && s.workspaceWide]}>
                     <View style={s.publishColumn}>
@@ -164,6 +170,8 @@ const s = StyleSheet.create({
     wordmark: { fontSize: 14, letterSpacing: -0.2 },
     topNote: { fontSize: 11 },
     hero: { marginTop: 46, marginBottom: 36 },
+    responding: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 24 },
+    respondingText: { flex: 1, fontSize: 13, lineHeight: 19 },
     headline: { letterSpacing: -2.5 },
     heroSub: { fontSize: 16, lineHeight: 25, marginTop: 16 },
     workspace: { gap: 40 },

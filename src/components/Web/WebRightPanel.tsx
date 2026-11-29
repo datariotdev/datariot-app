@@ -452,13 +452,13 @@ export function WebRightPanel({ activeCategory, onSelectCategory, reels = BUNDLE
                 <Pressable
                     testID="right-topic-discover"
                     accessibilityRole="link"
-                    accessibilityLabel={`Browse all ${VIDEO_CATEGORIES.length} topics in Discover`}
-                    onPress={() => router.push('/discover')}
+                    accessibilityLabel="Go deeper with sourced articles in Insights"
+                    onPress={() => router.push('/insights')}
                     style={({ pressed }) => [styles.discoverLink, { opacity: pressed ? 0.65 : 1 }]}
                 >
-                    <Text style={[styles.discoverLabel, { color: p.sub }]}>All {VIDEO_CATEGORIES.length} topics</Text>
+                    <Text style={[styles.discoverLabel, { color: p.sub }]}>Sourced deep dives</Text>
                     <View style={styles.discoverTrailing}>
-                        <Text style={[styles.discoverAction, { color: accent }]}>Discover</Text>
+                        <Text style={[styles.discoverAction, { color: accent }]}>Insights</Text>
                         <View testID="right-topic-discover-arrow">
                             <Feather aria-hidden name="arrow-up-right" size={12} color={accent} />
                         </View>

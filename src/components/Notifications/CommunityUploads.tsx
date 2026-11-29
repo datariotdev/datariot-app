@@ -164,8 +164,8 @@ export function CommunityUploads({
                 <Pressable
                     testID="community-discover-link"
                     accessibilityRole="button"
-                    accessibilityLabel="Discover more community clips"
-                    onPress={() => router.push('/discover')}
+                    accessibilityLabel="Watch more community clips"
+                    onPress={() => router.push('/')}
                     style={({ pressed }) => [
                         s.discoverPill,
                         {
@@ -201,11 +201,11 @@ export function CommunityUploads({
                             </Text>
                             <Pressable
                                 accessibilityRole="button"
-                                onPress={error ? onRetry : () => router.push('/discover')}
+                                onPress={error ? onRetry : () => router.push('/')}
                                 style={[s.stateAction, { backgroundColor: p.isDark ? '#1E2C40' : '#E6EFFC' }]}
                             >
                                 <Text style={[s.stateActionText, { color: accent }]}>
-                                    {error ? 'Try again' : 'Explore Discover'}
+                                    {error ? 'Try again' : 'Open the feed'}
                                 </Text>
                             </Pressable>
                         </View>

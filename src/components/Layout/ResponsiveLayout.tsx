@@ -13,8 +13,8 @@ export const ResponsiveLayout = ({ children }: { children: React.ReactNode }) =>
     const isDesktop = Platform.OS === 'web' && width > 768;
     const cleanPath = (pathname || '').replace(/^\/+|\/+$/g, '').replace(/^\(tabs\)\/?/, '');
     const isFeed = !cleanPath || cleanPath === 'index';
-    const isDiscover = cleanPath === 'discover';
-    const maxWidth = isFeed || isDiscover || cleanPath === 'create' ? undefined : cleanPath === 'profile' ? 1160 : cleanPath === 'inbox' ? 1420 : cleanPath === 'notifications' || cleanPath === 'ai' ? 1200 : 760;
+    const isInsightsHub = cleanPath === 'insights';
+    const maxWidth = isFeed || isInsightsHub || cleanPath === 'create' ? undefined : cleanPath.startsWith('insights/') ? 1040 : cleanPath === 'profile' ? 1160 : cleanPath === 'inbox' ? 1420 : cleanPath === 'notifications' || cleanPath === 'ai' ? 1200 : 760;
 
     return (
         <View style={[styles.container, { backgroundColor: theme.colors.background.primary }]}>

@@ -97,9 +97,9 @@ export const PLATFORM_PILLARS: readonly PlatformPillar[] = [
         label: 'Connect',
         icon: 'message-circle',
         title: 'Keep the conversation going',
-        body: 'Test arguments in Arena, share notes with your Circle, or follow ongoing debates in Discover.',
-        ctaLabel: 'Explore Discover',
-        route: '/discover',
+        body: 'Test arguments in Arena, share notes with your Circle, or go deeper with sourced articles in Insights.',
+        ctaLabel: 'Open Insights',
+        route: '/insights',
     },
 ] as const;
 

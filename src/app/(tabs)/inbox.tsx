@@ -83,7 +83,7 @@ export default function InboxScreen() {
     const emptyHint = 'Pick a chat, or say hello to someone new.';
 
     const emptyThread = !hasChats ? (
-        <InboxWelcome signedIn={signedIn} onCompose={startCompose} onDiscover={() => router.push('/discover')} />
+        <InboxWelcome signedIn={signedIn} onCompose={startCompose} onDiscover={() => router.push('/insights')} />
     ) : (
         <View style={styles.empty}>
             <View style={[styles.emptyIcon, { backgroundColor: ice }]}>

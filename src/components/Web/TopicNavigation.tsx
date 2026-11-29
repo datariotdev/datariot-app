@@ -19,7 +19,7 @@ export function TopicNavigation({ compact }: { compact: boolean }) {
     return <View style={s.group}>
         {!compact && <View style={s.heading}>
             <Text style={{ color: p.text, fontFamily: p.fonts.semibold, fontSize: 12 }}>Topics</Text>
-            <Pressable accessibilityRole="link" accessibilityLabel={current ? 'Clear topic filter' : 'Browse all topics'} onPress={() => router.push(current ? '/' : '/discover')}
+            <Pressable accessibilityRole="link" accessibilityLabel={current ? 'Clear topic filter' : 'Browse all topics'} onPress={() => router.push(current ? '/' : '/insights')}
                 style={({ pressed }) => [s.browse, { opacity: pressed ? 0.65 : 1 }]}>
                 <Text style={{ color: p.sub, fontFamily: p.fonts.regular, fontSize: 10 }}>{current ? 'Clear' : 'Browse'}</Text>
                 <Feather name={current ? 'x' : 'arrow-up-right'} size={11} color={p.sub} />
