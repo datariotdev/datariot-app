@@ -9,12 +9,8 @@ import { FEATURED_PROMPT } from '../../lib/ai/featuredPrompt';
 import type { VideoCategory } from '../../lib/constants/categories';
 
 const TOPICS = [
-    { name: 'Sport', icon: 'trophy-outline' },
-    { name: 'Nature', icon: 'leaf-outline' },
-    { name: 'Podcasts', icon: 'mic-outline' },
-    { name: 'Motivation', icon: 'flame-outline' },
-    { name: 'Education', icon: 'book-outline' },
     { name: 'Engineering', icon: 'construct-outline' },
+    { name: 'Education', icon: 'book-outline' },
     { name: 'AI', icon: 'hardware-chip-outline' },
 ] as const;
 
