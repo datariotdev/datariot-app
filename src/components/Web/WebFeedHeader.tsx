@@ -11,9 +11,12 @@ interface Props {
     activeTab: FeedType;
     onTabPress: (tab: FeedType) => void;
     isFocused: boolean;
+    hideSearch?: boolean;
+    searchQuery?: string;
+    onSearchChange?: (query: string) => void;
 }
 
-export function WebFeedHeader({ tabs, activeTab, onTabPress, isFocused }: Props) {
+export function WebFeedHeader({ tabs, activeTab, onTabPress, isFocused, hideSearch = false, searchQuery, onSearchChange }: Props) {
     const p = usePalette();
     const selectedBackground = p.isDark ? '#253348' : '#E9F0FA';
     const router = useRouter();
@@ -21,9 +24,11 @@ export function WebFeedHeader({ tabs, activeTab, onTabPress, isFocused }: Props)
     const [query, setQuery] = useState('');
     const [searchFocused, setSearchFocused] = useState(false);
     const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+    const searchValue = searchQuery ?? query;
+    const searchLabel = onSearchChange ? 'Search Arena' : 'Search Insights or @people';
 
     useEffect(() => {
-        if (!isFocused || typeof document === 'undefined') return;
+        if (hideSearch || !isFocused || typeof document === 'undefined') return;
         const handleShortcut = (event: KeyboardEvent) => {
             if (event.key !== '/' || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
             const active = document.activeElement;
@@ -34,11 +39,15 @@ export function WebFeedHeader({ tabs, activeTab, onTabPress, isFocused }: Props)
 
         document.addEventListener('keydown', handleShortcut);
         return () => document.removeEventListener('keydown', handleShortcut);
-    }, [isFocused]);
+    }, [isFocused, hideSearch]);
 
     const submit = () => {
+        if (onSearchChange) {
+            onSearchChange(searchValue.trim());
+            return;
+        }
         const q = query.trim();
-        router.push(q ? { pathname: '/discover', params: { q } } : '/discover');
+        router.push(q ? { pathname: '/insights', params: { q } } : '/insights');
     };
 
     return (
@@ -58,20 +67,20 @@ export function WebFeedHeader({ tabs, activeTab, onTabPress, isFocused }: Props)
                 })}
             </View>
 
-            <View style={[styles.search, width < 1000 && styles.searchCompact, {
+            {!hideSearch && <View style={[styles.search, width < 1000 && styles.searchCompact, {
                 borderColor: searchFocused ? '#7797BF' : p.border, backgroundColor: p.card,
             }]}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Submit debate search" onPress={submit} style={styles.searchIcon}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Submit ${searchLabel.toLowerCase()}`} onPress={submit} style={styles.searchIcon}>
                     <Feather name="search" size={17} color={p.sub} />
                 </Pressable>
-                <TextInput ref={inputRef} accessibilityLabel="Search debates" placeholder="Search debates"
-                    placeholderTextColor={p.sub} value={query} onChangeText={setQuery}
+                <TextInput ref={inputRef} accessibilityLabel={searchLabel} placeholder={searchLabel}
+                    placeholderTextColor={p.sub} value={searchValue} onChangeText={onSearchChange || setQuery}
                     onSubmitEditing={submit} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
                     returnKeyType="search" style={[styles.input, { color: p.text }]} />
                 <View aria-hidden style={[styles.keycap, { borderColor: p.border }]}>
                     <Text style={[styles.keycapText, { color: p.sub }]}>/</Text>
                 </View>
-            </View>
+            </View>}
         </View>
     );
 }

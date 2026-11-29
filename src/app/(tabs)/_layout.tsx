@@ -142,12 +142,12 @@ const TabLayout = () => {
                     }}
                 />
                 <Tabs.Screen
-                    name="discover"
+                    name="insights"
                     options={{
-                        title: 'Discover',
-                        tabBarAccessibilityLabel: 'Discover',
+                        title: 'Insights',
+                        tabBarAccessibilityLabel: 'Insights',
                         tabBarIcon: ({ focused }) => (
-                            <AppNavigationIcon name="discover" selected={focused}
+                            <AppNavigationIcon name="insights" selected={focused}
                                 color={focused ? activeTabColor : inactiveTabColor} />
                         ),
                     }}
@@ -183,7 +183,7 @@ const TabLayout = () => {
                         tabBarIcon: ({ focused }) => (
                             <OrvelisMark
                                 color={focused ? activeTabColor : inactiveTabColor}
-                                coreColor={isDark ? '#A5CBF7' : '#487BAE'}
+                                coreColor={isDark ? '#809CC6' : '#A5BCDF'}
                                 pressProgress={orvelisPress}
                             />
                         ),

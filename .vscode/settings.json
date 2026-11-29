@@ -1,0 +1,10 @@
+{
+    "remote.autoForwardPorts": true,
+    "remote.autoForwardPortsSource": "hybrid",
+    "remote.portsAttributes": {
+        "8081": {
+            "label": "Datariot (Expo)",
+            "onAutoForward": "notify"
+        }
+    }
+}

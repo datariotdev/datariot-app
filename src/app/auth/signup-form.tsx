@@ -1,90 +1,360 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { View, Text, TextInput, StyleSheet, KeyboardAvoidingView, Platform, Pressable, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from '@components/UI/SafeAreaView';
 import { useAuth } from '@lib/supabase/hooks/useAuth';
 import { theme } from '@design-system/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AntDesign, Feather } from '@expo/vector-icons';
+import { useTheme } from '../../components/Theme/ThemeProvider';
+import {
+    validateEmail,
+    validateUsernameFormat,
+    isUsernameAvailable,
+    validatePassword,
+} from '../../lib/utils/authValidation';
 
 export default function SignupFormScreen() {
     const { signUp } = useAuth();
     const router = useRouter();
+    const { theme: currentTheme, mode } = useTheme();
+    const isDark = mode === 'dark';
+
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [username, setUsername] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [emailTypoSuggestion, setEmailTypoSuggestion] = useState<string | null>(null);
+    const [usernameChecking, setUsernameChecking] = useState(false);
+    const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
+    const [needsVerification, setNeedsVerification] = useState(false);
+    const [registeredEmail, setRegisteredEmail] = useState('');
+
+    const handleEmailChange = (text: string) => {
+        setEmail(text);
+        setError('');
+        if (text.includes('@')) {
+            const check = validateEmail(text);
+            setEmailTypoSuggestion(check.suggestion || null);
+        } else {
+            setEmailTypoSuggestion(null);
+        }
+    };
+
+    const handleUsernameChange = (text: string) => {
+        setUsername(text);
+        setError('');
+        setUsernameAvailable(null);
+    };
+
+    const handleUsernameBlur = async () => {
+        const trimmed = username.trim();
+        if (!trimmed) return;
+
+        const format = validateUsernameFormat(trimmed);
+        if (!format.valid) {
+            setError(format.error || 'Некорректный никнейм');
+            setUsernameAvailable(false);
+            return;
+        }
+
+        setUsernameChecking(true);
+        const avail = await isUsernameAvailable(trimmed);
+        setUsernameChecking(false);
+
+        if (!avail.available) {
+            setError(avail.error || 'Этот никнейм уже занят');
+            setUsernameAvailable(false);
+        } else {
+            setUsernameAvailable(true);
+        }
+    };
 
     const handleSignUp = async () => {
-        if (!email || !password || !username) {
-            setError('Please fill in all fields');
+        setError('');
+
+        // 1. Username validation
+        const usernameCheck = validateUsernameFormat(username);
+        if (!usernameCheck.valid) {
+            setError(usernameCheck.error!);
+            return;
+        }
+
+        // 2. Email validation (syntax, typos, disposable domains)
+        const emailCheck = validateEmail(email);
+        if (!emailCheck.valid) {
+            setError(emailCheck.error!);
+            return;
+        }
+
+        // 3. Password validation
+        const passwordCheck = validatePassword(password);
+        if (!passwordCheck.valid) {
+            setError(passwordCheck.error!);
+            return;
+        }
+
+        // 4. Confirm password check
+        if (password !== confirmPassword) {
+            setError('Пароли не совпадают. Проверьте правильность ввода.');
             return;
         }
 
         setLoading(true);
-        setError('');
 
         try {
-            const result = await signUp(email, password, username);
+            // 5. Uniqueness check in Supabase profiles
+            const avail = await isUsernameAvailable(username);
+            if (!avail.available) {
+                setError(avail.error || 'Этот никнейм уже занят. Пожалуйста, выберите другой.');
+                setLoading(false);
+                return;
+            }
+
+            const cleanEmail = emailCheck.cleanedEmail!;
+            const cleanUsername = usernameCheck.cleanedUsername!;
+
+            const result = await signUp(cleanEmail, password, cleanUsername);
 
             if (result.error) {
-                setError(result.error.message.includes('Database error') ? 'We couldn’t complete your registration. Please try again.' : result.error.message);
-            } else {
-                router.replace('/(tabs)');
+                if (result.error.message.includes('User already registered') || (result.error as any).status === 422) {
+                    setError('Пользователь с таким email уже зарегистрирован. Пожалуйста, выполните вход.');
+                } else if (result.error.message.includes('Database error')) {
+                    setError('Не удалось завершить регистрацию из-за ошибки базы данных. Попробуйте снова.');
+                } else {
+                    setError(result.error.message);
+                }
+                return;
             }
+
+            // 6. Check if email verification is required (no session returned)
+            if (!result.data?.session) {
+                setRegisteredEmail(cleanEmail);
+                setNeedsVerification(true);
+                return;
+            }
+
+            // Session established
+            router.replace('/(tabs)');
         } catch {
-            setError('An error occurred');
+            setError('Произошла непредвиденная ошибка при регистрации. Попробуйте еще раз.');
         } finally {
             setLoading(false);
         }
     };
 
+    // If confirmation is required, show verification instruction view
+    if (needsVerification) {
+        return (
+            <SafeAreaView style={[styles.safeArea, { backgroundColor: currentTheme.colors.background.primary }]}>
+                <View style={styles.verificationContainer}>
+                    <View style={styles.verificationCard}>
+                        <View style={styles.verificationIconBadge}>
+                            <Feather name="mail" size={40} color="#4C6EF5" />
+                        </View>
+                        <Text style={[styles.verificationTitle, { color: currentTheme.colors.text.primary }]}>
+                            Подтвердите ваш email
+                        </Text>
+                        <Text style={[styles.verificationSubtitle, { color: currentTheme.colors.text.secondary }]}>
+                            Мы отправили ссылку для подтверждения на адрес:
+                        </Text>
+                        <View style={styles.emailBadge}>
+                            <Text style={styles.emailBadgeText}>{registeredEmail}</Text>
+                        </View>
+                        <Text style={[styles.verificationDescription, { color: currentTheme.colors.text.muted }]}>
+                            Чтобы защитить платформу от фейковых адресов и убедиться, что почта действительно принадлежит вам, перейдите по ссылке в письме.
+                        </Text>
+
+                        <View style={styles.verificationTip}>
+                            <Feather name="info" size={16} color="#4C6EF5" style={{ marginTop: 2 }} />
+                            <Text style={styles.verificationTipText}>
+                                Не видите письмо? Проверьте папку «Спам» или «Рассылки».
+                            </Text>
+                        </View>
+
+                        <Pressable
+                            style={styles.primaryActionBtn}
+                            onPress={() => router.replace('/auth/login-form')}
+                        >
+                            <LinearGradient
+                                colors={['#D9E4FF', '#D9E4FF']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={styles.signupButtonGradient}
+                            >
+                                <Text style={styles.signupButtonText}>Перейти ко входу</Text>
+                            </LinearGradient>
+                        </Pressable>
+
+                        <Pressable
+                            style={styles.secondaryActionBtn}
+                            onPress={() => setNeedsVerification(false)}
+                        >
+                            <Text style={[styles.secondaryActionText, { color: currentTheme.colors.text.secondary }]}>
+                                Изменить email или данные
+                            </Text>
+                        </Pressable>
+                    </View>
+                </View>
+            </SafeAreaView>
+        );
+    }
+
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView style={[styles.safeArea, { backgroundColor: currentTheme.colors.background.primary }]}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={styles.container}
             >
                 {/* Back Button */}
                 <Pressable onPress={() => router.back()} style={styles.backButton}>
-                    <Text style={styles.backButtonText}>← Back</Text>
+                    <Text style={[styles.backButtonText, { color: isDark ? '#D9E4FF' : '#182131' }]}>← Back</Text>
                 </Pressable>
 
                 <View style={styles.content}>
                     <View style={styles.header}>
-                        <Text style={styles.title}>Sign Up</Text>
-                        <Text style={styles.subtitle}>Create your account</Text>
+                        <Text style={[styles.title, { color: currentTheme.colors.text.primary }]}>Sign Up</Text>
+                        <Text style={[styles.subtitle, { color: currentTheme.colors.text.secondary }]}>Create your account</Text>
                     </View>
 
                     <View style={styles.form}>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Username"
-                            placeholderTextColor="#8A95A5"
-                            value={username}
-                            onChangeText={setUsername}
-                            autoCapitalize="none"
-                        />
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Email"
-                            placeholderTextColor="#8A95A5"
-                            value={email}
-                            onChangeText={setEmail}
-                            autoCapitalize="none"
-                            keyboardType="email-address"
-                        />
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Password"
-                            placeholderTextColor="#8A95A5"
-                            value={password}
-                            onChangeText={setPassword}
-                            secureTextEntry
-                        />
+                        {/* Username Field */}
+                        <View style={styles.inputWrapper}>
+                            <TextInput
+                                style={[
+                                    styles.input,
+                                    {
+                                        backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                                        color: currentTheme.colors.text.primary,
+                                        borderColor: usernameAvailable === false
+                                            ? '#EF4444'
+                                            : usernameAvailable === true
+                                                ? '#10B981'
+                                                : isDark ? 'rgba(217, 228, 255, 0.2)' : '#DCE3F0',
+                                    }
+                                ]}
+                                placeholder="Username"
+                                placeholderTextColor={isDark ? currentTheme.colors.text.muted : '#8A95A5'}
+                                value={username}
+                                onChangeText={handleUsernameChange}
+                                onBlur={handleUsernameBlur}
+                                autoCapitalize="none"
+                            />
+                            <View style={styles.inputTrailingIcon}>
+                                {usernameChecking ? (
+                                    <ActivityIndicator size="small" color="#4C6EF5" />
+                                ) : usernameAvailable === true ? (
+                                    <Feather name="check" size={18} color="#10B981" />
+                                ) : null}
+                            </View>
+                        </View>
 
-                        {error ? <View accessibilityRole="alert" style={styles.errorCard}><Feather name="alert-circle" size={19} color="#B42332" /><View style={{ flex: 1 }}><Text style={styles.errorHeading}>Couldn't create your account</Text><Text style={styles.errorText}>{error}</Text></View></View> : null}
+                        {/* Email Field with Typo Protection */}
+                        <View>
+                            <TextInput
+                                style={[
+                                    styles.input,
+                                    {
+                                        backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                                        color: currentTheme.colors.text.primary,
+                                        borderColor: emailTypoSuggestion
+                                            ? '#F59E0B'
+                                            : isDark ? 'rgba(217, 228, 255, 0.2)' : '#DCE3F0',
+                                    }
+                                ]}
+                                placeholder="Email"
+                                placeholderTextColor={isDark ? currentTheme.colors.text.muted : '#8A95A5'}
+                                value={email}
+                                onChangeText={handleEmailChange}
+                                autoCapitalize="none"
+                                keyboardType="email-address"
+                            />
+                            {emailTypoSuggestion && (
+                                <Pressable
+                                    onPress={() => {
+                                        setEmail(emailTypoSuggestion);
+                                        setEmailTypoSuggestion(null);
+                                        setError('');
+                                    }}
+                                    style={styles.suggestionPill}
+                                >
+                                    <Feather name="alert-triangle" size={14} color="#D97706" />
+                                    <Text style={styles.suggestionText}>
+                                        Опечатка в домене? Нажмите, чтобы исправить на{' '}
+                                        <Text style={styles.suggestionHighlight}>{emailTypoSuggestion}</Text>
+                                    </Text>
+                                </Pressable>
+                            )}
+                        </View>
+
+                        {/* Password Field */}
+                        <View style={styles.inputWrapper}>
+                            <TextInput
+                                style={[
+                                    styles.input,
+                                    {
+                                        backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                                        color: currentTheme.colors.text.primary,
+                                        borderColor: isDark ? 'rgba(217, 228, 255, 0.2)' : '#DCE3F0',
+                                        paddingRight: 45,
+                                    }
+                                ]}
+                                placeholder="Password (мин. 8 символов, буквы и цифры)"
+                                placeholderTextColor={isDark ? currentTheme.colors.text.muted : '#8A95A5'}
+                                value={password}
+                                onChangeText={(t) => { setPassword(t); setError(''); }}
+                                secureTextEntry={!showPassword}
+                            />
+                            <Pressable
+                                onPress={() => setShowPassword(!showPassword)}
+                                style={styles.passwordToggle}
+                            >
+                                <Feather name={showPassword ? 'eye-off' : 'eye'} size={18} color="#8A95A5" />
+                            </Pressable>
+                        </View>
+
+                        {/* Confirm Password Field */}
+                        <View style={styles.inputWrapper}>
+                            <TextInput
+                                style={[
+                                    styles.input,
+                                    {
+                                        backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                                        color: currentTheme.colors.text.primary,
+                                        borderColor: confirmPassword && confirmPassword !== password
+                                            ? '#EF4444'
+                                            : isDark ? 'rgba(217, 228, 255, 0.2)' : '#DCE3F0',
+                                        paddingRight: 45,
+                                    }
+                                ]}
+                                placeholder="Повторите пароль"
+                                placeholderTextColor={isDark ? currentTheme.colors.text.muted : '#8A95A5'}
+                                value={confirmPassword}
+                                onChangeText={(t) => { setConfirmPassword(t); setError(''); }}
+                                secureTextEntry={!showConfirmPassword}
+                            />
+                            <Pressable
+                                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                                style={styles.passwordToggle}
+                            >
+                                <Feather name={showConfirmPassword ? 'eye-off' : 'eye'} size={18} color="#8A95A5" />
+                            </Pressable>
+                        </View>
+
+                        {error ? (
+                            <View accessibilityRole="alert" style={styles.errorCard}>
+                                <Feather name="alert-circle" size={19} color="#B42332" />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.errorHeading}>Ошибка проверки данных</Text>
+                                    <Text style={styles.errorText}>{error}</Text>
+                                </View>
+                            </View>
+                        ) : null}
 
                         <Pressable
                             style={[styles.signupButton, loading && styles.buttonDisabled]}
@@ -97,24 +367,28 @@ export default function SignupFormScreen() {
                                 end={{ x: 1, y: 0 }}
                                 style={styles.signupButtonGradient}
                             >
-                                <Text style={styles.signupButtonText}>
-                                    {loading ? 'Loading...' : 'Create Account'}
-                                </Text>
+                                {loading ? (
+                                    <ActivityIndicator size="small" color="#000000" />
+                                ) : (
+                                    <Text style={styles.signupButtonText}>Create Account</Text>
+                                )}
                             </LinearGradient>
                         </Pressable>
-
-
 
                         {/* Google Button */}
                         <Pressable
                             style={({ pressed }) => [
                                 styles.googleButton,
+                                {
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                                    borderColor: isDark ? 'rgba(217, 228, 255, 0.2)' : '#E1E7F1',
+                                },
                                 pressed && styles.buttonPressed
                             ]}
                             onPress={() => {/* TODO: Google Auth */ }}
                         >
                             <AntDesign name="google" size={20} color="#4285F4" style={styles.googleIcon} />
-                            <Text style={styles.googleButtonText}>Continue with Google</Text>
+                            <Text style={[styles.googleButtonText, { color: isDark ? '#FFFFFF' : '#000000' }]}>Continue with Google</Text>
                         </Pressable>
                     </View>
                 </View>
@@ -126,7 +400,6 @@ export default function SignupFormScreen() {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
     },
     container: {
         flex: 1,
@@ -135,8 +408,8 @@ const styles = StyleSheet.create({
         padding: theme.spacing.lg,
     },
     backButtonText: {
-        color: '#182131',
         fontSize: theme.typography.sizes.lg,
+        fontWeight: '500',
     },
     content: {
         flex: 1,
@@ -144,34 +417,81 @@ const styles = StyleSheet.create({
         paddingHorizontal: theme.spacing.xl,
     },
     header: {
-        marginBottom: theme.spacing['3xl'],
+        marginBottom: theme.spacing.xl,
     },
     title: {
         fontSize: theme.typography.sizes['4xl'],
         fontWeight: 'bold',
-        color: '#182131',
         marginBottom: theme.spacing.sm,
     },
     subtitle: {
         fontSize: theme.typography.sizes.lg,
-        color: '#818C9D',
     },
     form: {
-        gap: theme.spacing.lg,
+        gap: theme.spacing.md,
+    },
+    inputWrapper: {
+        position: 'relative',
+        justifyContent: 'center',
     },
     input: {
-        backgroundColor: '#FFFFFF',
         borderRadius: theme.borderRadius.lg,
-        paddingVertical: theme.spacing.md,
+        paddingVertical: 14,
         paddingHorizontal: theme.spacing.lg,
-        fontSize: theme.typography.sizes.lg,
-        color: '#182131',
+        fontSize: theme.typography.sizes.base,
         borderWidth: 1,
-        borderColor: '#DCE3F0',
     },
-    errorCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 13, borderRadius: 13, borderWidth: 1, borderColor: '#F6CCD0', backgroundColor: '#FFF5F5' },
-    errorHeading: { fontSize: 14, fontWeight: '700', color: '#A72230', marginBottom: 3 },
-    errorText: { fontSize: 12, lineHeight: 18, color: '#76575D' },
+    inputTrailingIcon: {
+        position: 'absolute',
+        right: 14,
+    },
+    passwordToggle: {
+        position: 'absolute',
+        right: 14,
+        padding: 6,
+    },
+    suggestionPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginTop: 6,
+        paddingVertical: 7,
+        paddingHorizontal: 12,
+        backgroundColor: '#FEF3C7',
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+    },
+    suggestionText: {
+        fontSize: 12,
+        color: '#92400E',
+        flex: 1,
+    },
+    suggestionHighlight: {
+        fontWeight: '700',
+        textDecorationLine: 'underline',
+    },
+    errorCard: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 10,
+        padding: 13,
+        borderRadius: 13,
+        borderWidth: 1,
+        borderColor: '#F6CCD0',
+        backgroundColor: '#FFF5F5',
+    },
+    errorHeading: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#A72230',
+        marginBottom: 3,
+    },
+    errorText: {
+        fontSize: 12,
+        lineHeight: 18,
+        color: '#76575D',
+    },
     signupButton: {
         borderRadius: 16,
         overflow: 'hidden',
@@ -180,6 +500,7 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.4,
         shadowRadius: 16,
         elevation: 8,
+        marginTop: 4,
     },
     signupButtonGradient: {
         paddingVertical: theme.spacing.lg,
@@ -194,9 +515,7 @@ const styles = StyleSheet.create({
     buttonDisabled: {
         opacity: 0.5,
     },
-
     googleButton: {
-        backgroundColor: '#FFFFFF',
         borderRadius: theme.borderRadius.xl,
         paddingVertical: theme.spacing.lg,
         alignItems: 'center',
@@ -204,17 +523,101 @@ const styles = StyleSheet.create({
         width: '100%',
         flexDirection: 'row',
         borderWidth: 1,
-        borderColor: '#E1E7F1',
     },
     googleButtonText: {
         fontSize: theme.typography.sizes.xl,
         fontWeight: '600',
-        color: '#000000',
     },
     googleIcon: {
         marginRight: 10,
     },
     buttonPressed: {
         opacity: 0.8,
+    },
+    // Verification Screen Styles
+    verificationContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 24,
+    },
+    verificationCard: {
+        width: '100%',
+        maxWidth: 480,
+        alignItems: 'center',
+        paddingVertical: 32,
+        paddingHorizontal: 20,
+    },
+    verificationIconBadge: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: 'rgba(76, 110, 245, 0.1)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 20,
+    },
+    verificationTitle: {
+        fontSize: 26,
+        fontWeight: '700',
+        marginBottom: 8,
+        textAlign: 'center',
+    },
+    verificationSubtitle: {
+        fontSize: 15,
+        textAlign: 'center',
+        marginBottom: 12,
+    },
+    emailBadge: {
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+        backgroundColor: 'rgba(76, 110, 245, 0.08)',
+        borderWidth: 1,
+        borderColor: 'rgba(76, 110, 245, 0.2)',
+        marginBottom: 16,
+    },
+    emailBadgeText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#4C6EF5',
+    },
+    verificationDescription: {
+        fontSize: 13,
+        textAlign: 'center',
+        lineHeight: 20,
+        marginBottom: 20,
+    },
+    verificationTip: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 8,
+        padding: 12,
+        borderRadius: 12,
+        backgroundColor: 'rgba(76, 110, 245, 0.05)',
+        borderWidth: 1,
+        borderColor: 'rgba(76, 110, 245, 0.12)',
+        marginBottom: 24,
+        width: '100%',
+    },
+    verificationTipText: {
+        fontSize: 12,
+        color: '#4A5568',
+        flex: 1,
+        lineHeight: 18,
+    },
+    primaryActionBtn: {
+        width: '100%',
+        borderRadius: 16,
+        overflow: 'hidden',
+        marginBottom: 12,
+    },
+    secondaryActionBtn: {
+        paddingVertical: 10,
+        paddingHorizontal: 16,
+    },
+    secondaryActionText: {
+        fontSize: 14,
+        fontWeight: '500',
     },
 });

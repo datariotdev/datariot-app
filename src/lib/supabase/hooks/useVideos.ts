@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../client';
 import { useAuth } from './useAuth';
 import { encodeVideoUrl } from '../../utils/url';
+import { isDatariotVideoUrl } from '../../utils/feed';
 import { ANIMATED_SHORTS_CATEGORY, ANIMATED_SHORTS_ENABLED } from '../../constants/categories';
 
 export interface Video {
@@ -47,11 +48,8 @@ interface UseVideosProps {
     sort?: 'recent' | 'popular';
 }
 
-// This retired S3 bucket returns NoSuchBucket for both videos and thumbnails.
-const retiredVideoHost = /^https?:\/\/clipto-videos\.s3\.eu-north-1\.amazonaws\.com(?:\/|$)/i;
-
 function getPlaybackUrl(video: { url?: string | null; s3_url?: string | null }) {
-    return [video.url?.trim(), video.s3_url?.trim()].find(url => url && !retiredVideoHost.test(url));
+    return [video.url?.trim(), video.s3_url?.trim()].find(url => url && isDatariotVideoUrl(url));
 }
 
 export function useVideos({ type, userId, videoId, searchQuery, hashtag, category, sort = 'recent' }: UseVideosProps) {
@@ -274,27 +272,21 @@ export function useVideos({ type, userId, videoId, searchQuery, hashtag, categor
                     return formatted;
                 })
                 .filter((v: Video) => {
-                    // Profile grids must show the owner's records, even when the video
-                    // is externally hosted or its playback URL is temporarily missing.
-                    if (type === 'user') return true;
-                    // 1. Must have a valid URL
-                    if (!v.videoUrl || v.videoUrl.length === 0) return false;
+                    // Only serve videos hosted in Datariot's own storage; external sources are excluded.
+                    if (!v.videoUrl || !isDatariotVideoUrl(v.videoUrl)) return false;
 
-                    // 2. Must have a valid author/user ID to be considered "user-uploaded"
+                    if (type === 'user') return true;
+
+                    // Must have a valid author/user ID to be considered "user-uploaded"
                     if (!v.authorId || v.authorId === '00000000-0000-0000-0000-000000000000') return false;
 
-                    // 3. Check if it's a known test sample
+                    // Check if it's a known test sample
                     const isTestSample = placeholderPatterns.some(pattern =>
                         v.videoUrl.toLowerCase().includes(pattern.toLowerCase())
                     );
                     if (isTestSample) return false;
 
-                    // 4. Prefer videos from the official Supabase storage bucket
-                    const isSupabaseVideo = v.videoUrl.includes('/storage/v1/object/public/videos/');
-
-                    // Allow only Supabase videos OR videos that don't match any obvious placeholders 
-                    // and have a real author.
-                    return isSupabaseVideo || !v.videoUrl.includes('placeholder');
+                    return !v.videoUrl.includes('placeholder');
                 });
 
             // console.log('Formatted and filtered videos:', formattedVideos.length);
@@ -305,7 +297,11 @@ export function useVideos({ type, userId, videoId, searchQuery, hashtag, categor
             if (isRefresh) {
                 setVideos(formattedVideos);
             } else {
-                setVideos(prev => [...prev, ...formattedVideos]);
+                setVideos(prev => {
+                    const existingIds = new Set(prev.map(v => v.id));
+                    const newUnique = formattedVideos.filter((v: Video) => !existingIds.has(v.id));
+                    return [...prev, ...newUnique];
+                });
             }
 
             setHasMore(videoData.length === 12);
@@ -320,10 +316,21 @@ export function useVideos({ type, userId, videoId, searchQuery, hashtag, categor
         }
     }, [type, userId, videoId, searchQuery, hashtag, category, user, formatVideo, sort]);
 
+    const prevFilterRef = useRef({ category, type, searchQuery, hashtag });
     useEffect(() => {
-        // console.log('useVideos component mounted or dependencies changed.');
+        const filterChanged =
+            prevFilterRef.current.category !== category ||
+            prevFilterRef.current.type !== type ||
+            prevFilterRef.current.searchQuery !== searchQuery ||
+            prevFilterRef.current.hashtag !== hashtag;
+        prevFilterRef.current = { category, type, searchQuery, hashtag };
+
         setPage(0);
-        fetchVideos(0, true);
+        if (filterChanged) {
+            setVideos([]);
+            setLoading(true);
+        }
+        fetchVideos(0, !filterChanged);
     }, [type, userId, videoId, searchQuery, hashtag, category, user, fetchVideos]);
 
     const loadMore = () => {

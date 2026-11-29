@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { Platform } from 'react-native';
+import * as Linking from 'expo-linking';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../client';
 
@@ -45,7 +47,41 @@ export function useAuth() {
             });
         });
 
-        return () => { active = false; clearTimeout(timeout); subscription.unsubscribe(); };
+        // Listen for OAuth deep link callback on native platforms
+        const handleDeepLink = async (event: { url: string }) => {
+            if (!event.url || !supabase) return;
+            try {
+                const url = event.url;
+                if (url.includes('access_token=') || url.includes('refresh_token=')) {
+                    const hashIndex = url.indexOf('#');
+                    const queryString = hashIndex !== -1 ? url.slice(hashIndex + 1) : url.split('?')[1] || '';
+                    const params = new URLSearchParams(queryString);
+                    const access_token = params.get('access_token');
+                    const refresh_token = params.get('refresh_token');
+                    if (access_token && refresh_token) {
+                        await supabase.auth.setSession({ access_token, refresh_token });
+                    }
+                } else if (url.includes('code=')) {
+                    const queryString = url.split('?')[1] || '';
+                    const params = new URLSearchParams(queryString);
+                    const code = params.get('code');
+                    if (code) {
+                        await supabase.auth.exchangeCodeForSession(code);
+                    }
+                }
+            } catch (e) {
+                console.warn('OAuth deep link handling error:', e);
+            }
+        };
+
+        const linkSub = Linking.addEventListener('url', handleDeepLink);
+
+        return () => {
+            active = false;
+            clearTimeout(timeout);
+            subscription.unsubscribe();
+            linkSub.remove();
+        };
     }, []);
 
     const signIn = async (email: string, password: string) => {
@@ -72,6 +108,37 @@ export function useAuth() {
         return { data, error };
     };
 
+    const signInWithGoogle = async () => {
+        if (!supabase) return { data: null, error: new Error('Google sign-in is temporarily unavailable.') };
+
+        let redirectTo: string | undefined;
+        if (Platform.OS === 'web') {
+            redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/(tabs)` : undefined;
+        } else {
+            redirectTo = Linking.createURL('/(tabs)');
+        }
+
+        const { data, error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+                redirectTo,
+                skipBrowserRedirect: false,
+            },
+        });
+
+        if (error) {
+            return { data: null, error };
+        }
+
+        if (Platform.OS === 'web' && data?.url && typeof window !== 'undefined') {
+            window.location.assign(data.url);
+        } else if (Platform.OS !== 'web' && data?.url) {
+            await Linking.openURL(data.url);
+        }
+
+        return { data, error: null };
+    };
+
     const signOut = async () => {
         if (!supabase) return { error: null };
         const { error } = await supabase.auth.signOut();
@@ -82,6 +149,7 @@ export function useAuth() {
         ...authState,
         signIn,
         signUp,
+        signInWithGoogle,
         signOut,
     };
 }

@@ -1,1 +1,1 @@
-export { OrvelisMark } from '../UI/OrvelisMark';
+export { OrvelisMark, type OrvelisMarkProps, type OrvelisMarkMode } from '../UI/OrvelisMark';

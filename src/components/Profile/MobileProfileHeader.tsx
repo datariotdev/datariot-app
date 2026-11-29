@@ -77,7 +77,7 @@ export function MobileProfileHeader({ profile, userId, fallbackName = 'Creator',
                     </View>
                 </View>
                 {profile?.bio ? <Text style={[s.bio, { color: ink }]}>{profile.bio}</Text>
-                    : own && <Pressable accessibilityRole="button" onPress={onEdit}><Text style={[s.bio, { color: muted }]}>Add bio</Text></Pressable>}
+                    : own ? <Pressable accessibilityRole="button" onPress={onEdit}><Text style={[s.bio, { color: muted }]}>Add bio</Text></Pressable> : null}
                 <View style={s.stats}>
                     {(['following', 'followers', 'videos'] as const).map(stat => <Pressable key={stat}
                         accessibilityRole="button"
@@ -125,7 +125,7 @@ export function MobileProfileHeader({ profile, userId, fallbackName = 'Creator',
     );
 }
 
-function Connections({ visible, userId, onClose }: { visible: 'followers' | 'following' | null; userId: string; onClose: () => void }) {
+export function Connections({ visible, userId, onClose }: { visible: 'followers' | 'following' | null; userId: string; onClose: () => void }) {
     const { theme } = useTheme();
     const router = useRouter();
     const insets = useSafeAreaInsets();
@@ -166,7 +166,7 @@ function Connections({ visible, userId, onClose }: { visible: 'followers' | 'fol
                         ListEmptyComponent={<Text style={[s.bio, { color: theme.colors.text.secondary }]}>{visible === 'followers' ? 'No followers yet.' : 'Not following anyone yet.'}</Text>}
                         ListFooterComponent={people.length >= 100 ? <Text style={{ color: theme.colors.text.secondary }}>Showing the first 100 people</Text> : undefined}
                         renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => { onClose(); router.push(`/user/${item.id}`); }} style={s.person}>
-                            <View style={[s.personAvatar, { backgroundColor: theme.colors.surface.elevated }]}>{item.avatar_url && <Image source={{ uri: item.avatar_url }} style={StyleSheet.absoluteFill} />}</View>
+                            <View style={[s.personAvatar, { backgroundColor: theme.colors.surface.elevated }]}>{item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={StyleSheet.absoluteFill} /> : null}</View>
                             <View style={{ flex: 1 }}><Text style={[s.actionText, { color: theme.colors.text.primary }]}>{item.display_name || item.username || 'Creator'}</Text><Text style={{ color: theme.colors.text.secondary }}>@{item.username || 'creator'}</Text></View>
                             <Ionicons name="chevron-forward" size={18} color={theme.colors.text.secondary} />
                         </Pressable>} />}

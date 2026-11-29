@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" data-orvelis-mode="thinking" role="img" aria-labelledby="orvelis-title">
+<title id="orvelis-title">Orvelis AI</title><style>
+.orv-ink{stroke:var(--orvelis-ink,#31435E)}
+.orv-ice{stroke:var(--orvelis-ice,#A5BCDF)}
+.orv-motion{transform-origin:64px 64px;animation:orvelis-orbit 6.4s cubic-bezier(.77,0,.175,1) infinite}
+@keyframes orvelis-orbit{0%,18%{transform:rotate(0deg)}75%,100%{transform:rotate(360deg)}}
+svg[data-orvelis-mode="thinking"] .orv-motion{animation:orvelis-spin 1.4s linear infinite}
+svg[data-orvelis-mode="static"] .orv-motion{animation:none}
+@keyframes orvelis-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.orv-motion{animation:none!important}}
+</style>
+<g transform="rotate(38 64 64)"><g class="orv-motion" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path class="orv-ink" d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837"/><path class="orv-ice" d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163"/></g></g>
+</svg>

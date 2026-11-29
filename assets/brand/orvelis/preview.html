@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orvelis · Motion mark</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#FAFBFE;color:#25354D;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;gap:28px}.stage{width:min(64vw,290px);aspect-ratio:1}.stage svg{width:100%;height:100%}h1{font-size:22px;letter-spacing:-.7px;margin:0;font-weight:600}.controls{display:flex;gap:4px;padding:5px;background:#EDF1F8;border-radius:12px}button{border:0;background:transparent;color:#52647F;border-radius:8px;padding:10px 17px;cursor:pointer;font:inherit;font-size:12px;min-height:40px}button[aria-pressed="true"]{background:white;color:#25354D;box-shadow:0 1px 5px #263E5910}button:focus-visible{outline:2px solid #839FCA;outline-offset:3px}.samples{display:flex;align-items:center;gap:24px;color:#66758A}.samples svg{width:24px;height:24px}.samples span{font-size:11px}.dark{background:#101722;--orvelis-ink:#D9E4FF;--orvelis-ice:#809CC6;color:#E1E9F8}.dark .controls{background:#1C293C}.dark button{color:#BDCBE0}.dark button[aria-pressed="true"]{background:#30415C;color:white}.theme{position:fixed;right:20px;top:20px}.note{font-size:11px;color:#718099;margin:0;max-width:33ch;text-align:center}
+</style><main><button class="theme" id="theme" aria-pressed="false">Dark canvas</button><div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" data-orvelis-mode="ambient" role="img" aria-labelledby="main-logo">
+<title id="main-logo">Orvelis AI</title><style>
+.orv-ink{stroke:var(--orvelis-ink,#31435E)}
+.orv-ice{stroke:var(--orvelis-ice,#A5BCDF)}
+.orv-motion{transform-origin:64px 64px;animation:orvelis-orbit 6.4s cubic-bezier(.77,0,.175,1) infinite}
+@keyframes orvelis-orbit{0%,18%{transform:rotate(0deg)}75%,100%{transform:rotate(360deg)}}
+svg[data-orvelis-mode="thinking"] .orv-motion{animation:orvelis-spin 1.4s linear infinite}
+svg[data-orvelis-mode="static"] .orv-motion{animation:none}
+@keyframes orvelis-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.orv-motion{animation:none!important}}
+</style>
+<g transform="rotate(38 64 64)"><g class="orv-motion" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path class="orv-ink" d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837"/><path class="orv-ice" d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163"/></g></g>
+</svg></div><h1>Orvelis</h1><div class="controls" role="group" aria-label="Logo animation"><button data-mode="ambient" aria-pressed="true">Ambient</button><button data-mode="thinking" aria-pressed="false">Thinking</button><button data-mode="static" aria-pressed="false">Still</button></div><div class="samples"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" data-orvelis-mode="static" role="img" aria-labelledby="small-logo">
+<title id="small-logo">Orvelis AI</title><style>
+.orv-ink{stroke:var(--orvelis-ink,#31435E)}
+.orv-ice{stroke:var(--orvelis-ice,#A5BCDF)}
+.orv-motion{transform-origin:64px 64px;animation:orvelis-orbit 6.4s cubic-bezier(.77,0,.175,1) infinite}
+@keyframes orvelis-orbit{0%,18%{transform:rotate(0deg)}75%,100%{transform:rotate(360deg)}}
+svg[data-orvelis-mode="thinking"] .orv-motion{animation:orvelis-spin 1.4s linear infinite}
+svg[data-orvelis-mode="static"] .orv-motion{animation:none}
+@keyframes orvelis-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.orv-motion{animation:none!important}}
+</style>
+<g transform="rotate(38 64 64)"><g class="orv-motion" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path class="orv-ink" d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837"/><path class="orv-ice" d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163"/></g></g>
+</svg><span>24 px · navigation size</span></div><p class="note">Motion respects your reduced-motion preference.</p></main>
+<script>
+const mark=document.querySelector('.stage svg');
+document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>{mark.dataset.orvelisMode=button.dataset.mode;document.querySelectorAll('[data-mode]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));}));
+document.getElementById('theme').addEventListener('click',event=>{const dark=document.body.classList.toggle('dark');event.currentTarget.setAttribute('aria-pressed',String(dark));event.currentTarget.textContent=dark?'Light canvas':'Dark canvas';});
+</script></html>

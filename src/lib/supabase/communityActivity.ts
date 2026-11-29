@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isDatariotVideoUrl } from '../utils/feed';
 
 export interface CommunityUpload {
     id: string;
@@ -7,6 +8,7 @@ export interface CommunityUpload {
     username: string;
     avatarUrl: string | null;
     thumbnailUrl: string | null;
+    videoUrl?: string | null;
     title: string;
     createdAt: string;
     views: number;
@@ -23,7 +25,7 @@ export async function fetchCommunityUploads(client: SupabaseClient): Promise<Com
     if (error) throw error;
     const playable = (data ?? []).filter(video => {
         const urls = [video.url, video.s3_url];
-        return video.user_id && urls.some(url => typeof url === 'string' && url.trim() && !retiredHost.test(url.trim()));
+        return video.user_id && urls.some(url => typeof url === 'string' && url.trim() && !retiredHost.test(url.trim()) && isDatariotVideoUrl(url));
     });
     const ids = [...new Set(playable.map(video => video.user_id))];
     if (!ids.length) return [];
@@ -40,12 +42,13 @@ export async function fetchCommunityUploads(client: SupabaseClient): Promise<Com
         const profile = authors.get(video.user_id);
         if (!profile || seen.has(video.user_id)) return [];
         seen.add(video.user_id);
-        const thumbnail = video.thumbnail_url || video.thumbnail;
+        const thumbnail = video.thumbnail_url;
         return [{
             id: video.id, authorId: video.user_id,
             author: profile.display_name || profile.username || 'Creator', username: profile.username || '',
             avatarUrl: profile.avatar_url || null,
             thumbnailUrl: typeof thumbnail === 'string' && !retiredHost.test(thumbnail) ? thumbnail : null,
+            videoUrl: [video.url, video.s3_url].find(u => typeof u === 'string' && !retiredHost.test(u) && isDatariotVideoUrl(u)) || null,
             title: video.title?.trim() || 'Watch the clip', createdAt: video.created_at,
             views: count(video.views_count ?? video.views), likes: count(video.likes_count ?? video.likes),
         }];

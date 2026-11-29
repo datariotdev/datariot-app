@@ -19,8 +19,8 @@ import { useEventListener } from 'expo';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useIsFocused } from 'expo-router';
 import { encodeVideoUrl } from '../../lib/utils/url';
-import { youtubeVideoId } from '../../lib/utils/youtube';
-import { InlineVideo, type InlineVideoHandle } from '../VideoPlayer/InlineVideo';
+import { editorialPresentation, getEditorialFrameLayout } from '../../lib/utils/editorialPresentation';
+import { theme } from '../../design-system/theme';
 import { VideoControls } from '../VideoPlayer/VideoControls';
 import { DesktopVideoViewer } from './DesktopVideoViewer';
 import { CommentsModal } from './CommentsModal';
@@ -29,6 +29,8 @@ import { LiveAnalysisButton } from './LiveAnalysisButton';
 import { MoreOptionsModal } from './MoreOptionsModal';
 import { GestureDetector, Gesture, GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { FeedType, Video as FeedVideo } from '../../lib/supabase/hooks/useVideos';
+
+const DATARIOT_LOGO = require('../../../assets/logo.png');
 
 const FEED_TABS = [
     { key: 'ai', label: 'ARENA' },
@@ -47,6 +49,8 @@ export interface FullScreenVideoModalProps {
     activeTab?: FeedType;
     onSelectTab?: (tab: FeedType) => void;
     onEndReached?: () => void;
+    collectionTitle?: string;
+    onFollow?: (authorId: string) => void;
 }
 
 function FullScreenVideoItem({
@@ -87,53 +91,59 @@ function FullScreenVideoItem({
     seekTo?: { seconds: number; nonce: number };
 }) {
     const router = useRouter();
+    const { width: windowWidth } = useWindowDimensions();
     const author = item.author.split(' | ')[0];
     const [isPaused, setIsPaused] = useState(false);
     const [avatarFailed, setAvatarFailed] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
-    const embedded = Platform.OS === 'web' && !!youtubeVideoId(item.videoUrl);
-    const embedPlayer = useRef<InlineVideoHandle>(null);
+    const [stageSize, setStageSize] = useState({ width: windowWidth, height });
 
-    const player = useVideoPlayer(embedded ? null : encodeVideoUrl(item.videoUrl) || '', (p) => {
+    const editorial = useMemo(
+        () => editorialPresentation(item.videoUrl, item.description),
+        [item.videoUrl, item.description],
+    );
+    const editorialLayout = useMemo(() => {
+        if (!editorial) return null;
+        return getEditorialFrameLayout(
+            stageSize.width > 0 ? stageSize.width : windowWidth,
+            stageSize.height > 0 ? stageSize.height : height,
+        );
+    }, [editorial, stageSize.width, stageSize.height, windowWidth, height]);
+
+    const player = useVideoPlayer(encodeVideoUrl(item.videoUrl) || '', (p) => {
         p.loop = true;
         p.muted = muted;
         p.playbackRate = rate;
         p.timeUpdateEventInterval = 0.2;
-        if (!embedded && isActive && !isPaused) {
+        if (isActive && !isPaused) {
             p.play();
         }
     });
 
     useEffect(() => {
-        if (embedded) return;
         if (isActive && !isPaused) {
             player.play();
         } else {
             player.pause();
         }
-    }, [isActive, isPaused, player, embedded]);
+    }, [isActive, isPaused, player]);
 
     useEffect(() => {
-        if (embedded) return;
         // eslint-disable-next-line react-hooks/immutability -- Expo VideoPlayer is an imperative SharedObject.
         player.muted = muted;
         player.playbackRate = rate;
-    }, [muted, player, rate, embedded]);
+    }, [muted, player, rate]);
 
     useEffect(() => {
         if (!restart) return;
-        if (embedded) embedPlayer.current?.seekTo(0); else player.currentTime = 0;
+        player.currentTime = 0;
         setIsPaused(false);
-    }, [player, restart, embedded]);
+    }, [player, restart]);
 
-    useEffect(() => { if (seekTo) {
-        if (embedded) embedPlayer.current?.seekTo(seekTo.seconds * 1000); else player.currentTime = seekTo.seconds;
-        setIsPaused(false);
-    } }, [player, seekTo, embedded]);
+    useEffect(() => { if (seekTo) { player.currentTime = seekTo.seconds; setIsPaused(false); } }, [player, seekTo]);
 
     useEventListener(player, 'timeUpdate', (event: any) => {
-        if (embedded) return;
         const current = Number(event?.currentTime ?? player.currentTime ?? 0);
         const total = Number(player.duration ?? 0);
         setCurrentTime(Number.isFinite(current) && current >= 0 ? current * 1000 : 0);
@@ -146,7 +156,6 @@ function FullScreenVideoItem({
     };
 
     const handleSeek = (value: number) => {
-        if (embedded) { embedPlayer.current?.seekTo(value); return; }
         try {
             // eslint-disable-next-line react-hooks/immutability -- Seeking is part of Expo's imperative player API.
             player.currentTime = value / 1000;
@@ -162,19 +171,32 @@ function FullScreenVideoItem({
         .runOnJS(true)
         .onEnd(() => { onLike(); });
 
+    const availableTop = editorialLayout ? Math.max(0, editorialLayout.footageTop - topPadding) : 0;
+    const compactEditorialTop = availableTop < 110;
+
     return (
-        <View style={[styles.page, { height }]}>
-            {item.thumbnailUrl && (
+        <View
+            style={[styles.page, { height }]}
+            onLayout={({ nativeEvent }) => {
+                const { width: w, height: h } = nativeEvent.layout;
+                if (w !== stageSize.width || h !== stageSize.height) {
+                    setStageSize({ width: w, height: h });
+                }
+            }}
+        >
+            {!editorial && item.thumbnailUrl && (
                 <Image source={{ uri: item.thumbnailUrl }} blurRadius={32} style={styles.ambientPoster} />
             )}
-            <LinearGradient
-                colors={['rgba(11,13,20,0.25)', 'rgba(8,10,16,0.72)', '#08090D']}
-                locations={[0, 0.67, 1]}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-            />
+            {!editorial && (
+                <LinearGradient
+                    colors={['rgba(11,13,20,0.25)', 'rgba(8,10,16,0.72)', '#08090D']}
+                    locations={[0, 0.67, 1]}
+                    style={StyleSheet.absoluteFill}
+                    pointerEvents="none"
+                />
+            )}
 
-            <View style={[styles.stage, embedded && { top: topPadding + 48, bottom: bottomPadding + 180 }]}>
+            <View style={styles.stage}>
                 <GestureDetector gesture={doubleTap}>
                     <Pressable
                         accessibilityRole="button"
@@ -182,20 +204,14 @@ function FullScreenVideoItem({
                         style={StyleSheet.absoluteFill}
                         onPress={togglePlayback}
                     >
-                        {embedded ? <InlineVideo url={item.videoUrl} playbackRef={embedPlayer}
-                            active={isActive} playing={isActive && !isPaused} muted={muted} playbackRate={rate} contentFit="contain"
-                            onTimeUpdate={(current, total) => {
-                                setCurrentTime(current); setDuration(total);
-                                if (isActive) onPlaybackTime(item.id, Math.floor(current / 1000));
-                            }}
-                            onPlayingChange={playing => { if (isActive) setIsPaused(!playing); }} /> : <VideoView
+                        <VideoView
                             player={player}
                             style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
                             contentFit="contain"
                             nativeControls={false}
                             surfaceType="textureView"
-                        />}
-                        {isPaused && !clearDisplay && !embedded && (
+                        />
+                        {isPaused && !clearDisplay && (
                             <View style={styles.pauseOverlay}>
                                 <Ionicons name="play" size={54} color="#FFF" />
                             </View>
@@ -203,13 +219,79 @@ function FullScreenVideoItem({
                     </Pressable>
                 </GestureDetector>
 
-                {!clearDisplay && !embedded && (
+                {!clearDisplay && (
                     <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Unmute video' : 'Mute video'}
                         style={[styles.iconButton, styles.muteButton]} onPress={onToggleMute}>
                         <Ionicons name={muted ? 'volume-mute' : 'volume-medium'} size={19} color="#FFF" />
                     </Pressable>
                 )}
             </View>
+
+            {editorial && editorialLayout && (
+                <>
+                    {/* Conceal baked-in slate letterbox margins so the entire phone is one seamless #08090D ground. */}
+                    <View
+                        pointerEvents="none"
+                        style={[styles.editorialMask, { top: 0, left: 0, right: 0, height: editorialLayout.footageTop + 2 }]}
+                    />
+                    <View
+                        pointerEvents="none"
+                        style={[styles.editorialMask, { top: editorialLayout.footageBottom - 2, left: 0, right: 0, bottom: 0 }]}
+                    />
+                    {editorialLayout.videoLeft > 0.5 && (
+                        <>
+                            <View
+                                pointerEvents="none"
+                                style={[styles.editorialMask, { top: 0, bottom: 0, left: 0, width: editorialLayout.videoLeft + 1 }]}
+                            />
+                            <View
+                                pointerEvents="none"
+                                style={[styles.editorialMask, { top: 0, bottom: 0, right: 0, width: editorialLayout.videoLeft + 1 }]}
+                            />
+                        </>
+                    )}
+                    <View
+                        pointerEvents="none"
+                        style={[
+                            styles.editorialHairline,
+                            { top: editorialLayout.footageTop, left: editorialLayout.videoLeft, width: editorialLayout.renderedWidth },
+                        ]}
+                    />
+                    <View
+                        pointerEvents="none"
+                        style={[
+                            styles.editorialHairline,
+                            { top: editorialLayout.footageBottom, left: editorialLayout.videoLeft, width: editorialLayout.renderedWidth },
+                        ]}
+                    />
+                </>
+            )}
+
+            {editorial && editorialLayout && !clearDisplay && availableTop > 48 && (
+                <View pointerEvents="none" style={[styles.editorialTop, { top: topPadding, height: availableTop }]}>
+                    <View style={[styles.editorialTopInner, compactEditorialTop && styles.editorialTopInnerCompact]}>
+                        <View style={styles.editorialBrandRow}>
+                            <View style={styles.editorialBrandLockup}>
+                                <Image source={DATARIOT_LOGO} style={styles.editorialLogo} resizeMode="contain" />
+                                <Text style={styles.editorialWordmark}>DATARIOT</Text>
+                            </View>
+                            {!!item.category && (
+                                <View style={styles.editorialCategoryPill}>
+                                    <Text numberOfLines={1} style={styles.editorialCategoryText}>
+                                        {item.category.toUpperCase()}
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
+                        <Text
+                            numberOfLines={compactEditorialTop ? 1 : 2}
+                            style={[styles.editorialTitle, compactEditorialTop && styles.editorialTitleCompact]}
+                        >
+                            {item.title}
+                        </Text>
+                    </View>
+                </View>
+            )}
 
             {!clearDisplay && <VideoControls
                 attribution={(
@@ -230,8 +312,10 @@ function FullScreenVideoItem({
                     </Pressable>
                 )}
                 bottomPadding={bottomPadding}
-                title={item.title}
-                hashtag={item.hashtag}
+                title={editorial ? editorial.context : item.title}
+                hashtag={editorial && !editorial.context ? undefined : item.hashtag}
+                credit={editorial?.credit ? `Footage · ${editorial.credit}` : undefined}
+                flatBackground={!!editorial}
                 currentTime={currentTime}
                 duration={duration}
                 onSeek={handleSeek}
@@ -511,4 +595,73 @@ const styles = StyleSheet.create({
         textShadowColor: 'rgba(0,0,0,0.85)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
     },
     pauseOverlay: { ...StyleSheet.absoluteFill, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.2)' },
+    editorialMask: { position: 'absolute', backgroundColor: '#08090D' },
+    editorialHairline: { position: 'absolute', height: 1, backgroundColor: 'rgba(217, 228, 255, 0.09)' },
+    editorialTop: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        justifyContent: 'flex-end',
+        paddingHorizontal: 16,
+    },
+    editorialTopInner: {
+        width: '100%',
+        maxWidth: 560,
+        alignSelf: 'center',
+        paddingBottom: 18,
+        gap: 11,
+    },
+    editorialTopInnerCompact: {
+        paddingBottom: 10,
+        gap: 6,
+    },
+    editorialBrandRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+    },
+    editorialBrandLockup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    editorialLogo: {
+        width: 19,
+        height: 19,
+    },
+    editorialWordmark: {
+        color: '#D9E4FF',
+        fontSize: 11.5,
+        letterSpacing: 3.4,
+        fontFamily: theme.typography.fontFamilies.brand,
+        includeFontPadding: false,
+    },
+    editorialCategoryPill: {
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 999,
+        backgroundColor: 'rgba(217, 228, 255, 0.07)',
+        borderWidth: 1,
+        borderColor: 'rgba(217, 228, 255, 0.15)',
+    },
+    editorialCategoryText: {
+        color: '#C6D7F5',
+        fontSize: 10,
+        letterSpacing: 1.5,
+        fontFamily: theme.typography.fontFamilies.tech,
+        includeFontPadding: false,
+    },
+    editorialTitle: {
+        color: '#F4F7FF',
+        fontSize: 22,
+        lineHeight: 27,
+        letterSpacing: -0.5,
+        fontFamily: theme.typography.fontFamilies.semibold,
+    },
+    editorialTitleCompact: {
+        fontSize: 18,
+        lineHeight: 22,
+        letterSpacing: -0.3,
+    },
 });

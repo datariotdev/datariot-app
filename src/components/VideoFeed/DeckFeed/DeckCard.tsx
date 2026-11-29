@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Image, Platform } from 'react-native
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { InlineVideo } from '../../VideoPlayer/InlineVideo';
+import { VideoThumbnail } from '../VideoThumbnail';
 import { useTheme } from '../../Theme/ThemeProvider';
 import type { Video } from '../../../lib/supabase/hooks/useVideos';
 
@@ -96,8 +97,10 @@ export const DeckCard = ({
         >
             {/* Media */}
             <View style={styles.mediaLayer}>
-                <Image
-                    source={{ uri: thumb }}
+                <VideoThumbnail
+                    thumbnailUrl={item.thumbnailUrl}
+                    videoUrl={item.videoUrl}
+                    title={item.title}
                     style={[
                         StyleSheet.absoluteFill,
                         {
@@ -246,11 +249,7 @@ export const DeckCard = ({
                     </View>
 
                     <Pressable onPress={onLike} style={styles.statItem} hitSlop={6}>
-                        <Ionicons
-                            name={item.isLiked ? 'heart' : 'heart-outline'}
-                            size={12}
-                            color={item.isLiked ? '#F87171' : 'rgba(255,255,255,0.5)'}
-                        />
+                        <Text style={[styles.likeIcon, { color: item.isLiked ? '#D9E4FF' : 'rgba(255,255,255,0.7)' }]}>✦</Text>
                         <Text style={[styles.statText, { fontFamily: MONO }]}>{formatNumber(item.likes)}</Text>
                     </Pressable>
 
@@ -401,6 +400,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 5,
+    },
+    likeIcon: {
+        fontSize: 12,
+        lineHeight: 13,
+        includeFontPadding: false,
     },
     statText: {
         fontSize: 10,

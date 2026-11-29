@@ -8,7 +8,7 @@ import { NotificationBellIcon } from '../Notifications/NotificationBell';
 
 export type NavigationDestination =
     | 'feed'
-    | 'discover'
+    | 'insights'
     | 'create'
     | 'ai'
     | 'inbox'
@@ -47,16 +47,16 @@ export function AppNavigationIcon({
                     color={ink}
                 />
             );
-        case 'discover':
+        case 'insights':
             return (
                 <Ionicons
-                    name={selected ? 'navigate-circle' : 'navigate-circle-outline'}
+                    name={selected ? 'reader' : 'reader-outline'}
                     size={size}
                     color={ink}
                 />
             );
         case 'ai':
-            return <OrvelisMark size={size} color={ink} coreColor={mode === 'dark' ? '#A5CBF7' : '#487BAE'} />;
+            return <OrvelisMark size={size} color={ink} coreColor={mode === 'dark' ? '#809CC6' : '#A5BCDF'} />;
         case 'inbox':
             return (
                 <Ionicons

@@ -11,6 +11,8 @@ interface VideoControlsProps {
     bottomPadding: number;
     title: string;
     hashtag?: string;
+    credit?: string;
+    flatBackground?: boolean;
     currentTime: number;
     duration: number;
     onSeek: (value: number) => void;
@@ -34,42 +36,51 @@ function formatTime(millis: number) {
 const countFormat = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
 export function VideoControls({
-    attribution, companion, bottomPadding, title, hashtag, currentTime, duration, onSeek, likes, comments, saved,
+    attribution, companion, bottomPadding, title, hashtag, credit, flatBackground = false,
+    currentTime, duration, onSeek, likes, comments, saved,
     isLiked, isSaved, onLike, onComment, onSave, onComposeComment, onMore,
 }: VideoControlsProps) {
     const [expanded, setExpanded] = useState(false);
     const [hasLongCaption, setHasLongCaption] = useState(false);
     const [seekTime, setSeekTime] = useState<number | null>(null);
-    const caption = hashtag ? `${title} #${hashtag}` : title;
+    const trimmedTitle = title.trim();
+    const caption = trimmedTitle ? (hashtag ? `${trimmedTitle} #${hashtag}` : trimmedTitle) : (hashtag ? `#${hashtag}` : '');
     const displayTime = Math.min(seekTime ?? currentTime, duration);
     const progress = duration > 0 ? displayTime / duration : 0;
 
     return (
         <View pointerEvents="box-none" style={styles.container}>
             <View pointerEvents="box-none">
-                <LinearGradient
-                    colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.42)', 'rgba(0,0,0,0.82)']}
-                    locations={[0, 0.55, 1]}
-                    style={styles.scrim}
-                    pointerEvents="none"
-                />
+                {!flatBackground && (
+                    <LinearGradient
+                        colors={['rgba(8,9,13,0)', 'rgba(8,9,13,0.48)', '#08090D']}
+                        locations={[0, 0.55, 1]}
+                        style={styles.scrim}
+                        pointerEvents="none"
+                    />
+                )}
                 <View pointerEvents="box-none" style={styles.details}>
                     {companion}
                     {attribution}
-                    <Pressable
-                        accessibilityRole={hasLongCaption ? 'button' : undefined}
-                        accessibilityState={hasLongCaption ? { expanded } : undefined}
-                        onPress={hasLongCaption ? () => setExpanded(!expanded) : undefined}
-                    >
-                        <Text
-                            accessibilityElementsHidden
-                            importantForAccessibility="no-hide-descendants"
-                            onTextLayout={({ nativeEvent }) => setHasLongCaption(nativeEvent.lines.length > 2)}
-                            style={[styles.caption, styles.measureCaption]}
-                        >{caption}</Text>
-                        <Text numberOfLines={expanded ? 5 : 2} style={styles.caption}>{caption}</Text>
-                        {hasLongCaption && <Text style={styles.captionToggle}>{expanded ? 'less' : 'more'}</Text>}
-                    </Pressable>
+                    {!!caption && (
+                        <Pressable
+                            accessibilityRole={hasLongCaption ? 'button' : undefined}
+                            accessibilityState={hasLongCaption ? { expanded } : undefined}
+                            onPress={hasLongCaption ? () => setExpanded(!expanded) : undefined}
+                        >
+                            <Text
+                                accessibilityElementsHidden
+                                importantForAccessibility="no-hide-descendants"
+                                onTextLayout={({ nativeEvent }) => setHasLongCaption(nativeEvent.lines.length > 2)}
+                                style={[styles.caption, styles.measureCaption]}
+                            >{caption}</Text>
+                            <Text numberOfLines={expanded ? 5 : 2} style={styles.caption}>{caption}</Text>
+                            {hasLongCaption && <Text style={styles.captionToggle}>{expanded ? 'less' : 'more'}</Text>}
+                        </Pressable>
+                    )}
+                    {!!credit && (
+                        <Text numberOfLines={1} style={styles.credit}>{credit}</Text>
+                    )}
 
                     <View style={styles.actions}>
                         <Pressable accessibilityRole="button" accessibilityLabel={isLiked ? 'Unlike' : 'Like'}
@@ -142,6 +153,13 @@ const styles = StyleSheet.create({
     caption: { color: '#FFF', fontSize: 15, lineHeight: 20, fontFamily: theme.typography.fontFamilies.medium },
     measureCaption: { position: 'absolute', left: 0, right: 0, opacity: 0 },
     captionToggle: { color: '#D9DBE1', fontSize: 12, marginTop: 2 },
+    credit: {
+        color: 'rgba(217, 228, 255, 0.56)',
+        fontSize: 11.5,
+        lineHeight: 15,
+        fontFamily: theme.typography.fontFamilies.mono,
+        letterSpacing: 0.2,
+    },
     actions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     action: { flexBasis: '12%', flexGrow: 0, minWidth: 40, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 2 },
     star: { color: '#FFF', fontSize: 24, lineHeight: 23, includeFontPadding: false },
@@ -155,7 +173,7 @@ const styles = StyleSheet.create({
     },
     placeholder: { flex: 1, minWidth: 0, color: '#D2D4DB', fontSize: 12 },
     sendIcon: { width: 27, height: 27, borderRadius: 14, backgroundColor: '#DCE8FF', alignItems: 'center', justifyContent: 'center' },
-    progressBar: { backgroundColor: '#000' },
+    progressBar: { backgroundColor: '#08090D' },
     scrubber: {
         flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 43,
         paddingHorizontal: 14, width: '100%', maxWidth: 560, alignSelf: 'center',

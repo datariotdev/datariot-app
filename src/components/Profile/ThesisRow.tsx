@@ -78,7 +78,7 @@ export function ThesisRow({ item, onPress, onDelete }: ThesisRowProps) {
                     </Text>
                 </View>
                 <View style={styles.stat}>
-                    <Ionicons name="heart-outline" size={16} color={p.sub} />
+                    <Text style={{ fontSize: 13, lineHeight: 15, color: p.sub }}>✦</Text>
                     <Text style={[styles.statNum, { color: p.text, fontFamily: p.fonts.semibold }]}>{item.likes || 0}</Text>
                 </View>
             </View>
