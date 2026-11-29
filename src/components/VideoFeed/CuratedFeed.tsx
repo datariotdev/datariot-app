@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     FlatList, Image, Linking, Modal, Pressable, StyleSheet,
     Text, useWindowDimensions, View,
@@ -14,6 +14,8 @@ import { usePalette } from '../../design-system/palette';
 import type { Video } from '../../lib/supabase/hooks/useVideos';
 import { CuratedFeedEntry, CuratedReel, mergeFeedEntries } from '../../lib/curated/reels';
 import InstagramEmbed from './InstagramEmbed';
+import { VideoThumbnail } from './VideoThumbnail';
+import { PosterArt } from '../UI/PosterArt';
 import { OrvelisMark } from '../UI/OrvelisMark';
 import { useNavVisibility } from '../../context/NavVisibilityContext';
 
@@ -30,6 +32,7 @@ interface Props {
     onEndReached: () => void;
     onSelectNative: (id: string) => void;
     onOpenOrvelis?: (video: Video) => void;
+    category?: string | null;
 }
 
 function FeedCard({ entry, onPress, grid, columns, desktop }: {
@@ -41,8 +44,7 @@ function FeedCard({ entry, onPress, grid, columns, desktop }: {
     const creator = external ? entry.reel.creator : entry.video.author;
     const topic = external ? entry.reel.topic || entry.reel.category : entry.video.category;
     const thumbnail = entry.kind === 'native' ? entry.video.thumbnailUrl : null;
-    const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
-    const showImage = !!thumbnail && thumbnail !== failedThumbnail && !/picsum\.photos|pravatar\.cc/.test(thumbnail);
+    const videoUrl = entry.kind === 'native' ? entry.video.videoUrl : null;
 
     if (desktop) {
         const likes = entry.kind === 'native' ? entry.video.likes : 0;
@@ -52,16 +54,12 @@ function FeedCard({ entry, onPress, grid, columns, desktop }: {
             <Pressable accessibilityRole="button" accessibilityLabel={`Watch ${title} by ${creator}`} onPress={onPress}
                 style={({ pressed }) => [styles.webCard, { opacity: pressed ? 0.8 : 1 }]}>
                 <View style={styles.webCover}>
-                    {showImage ? (
-                        <Image source={{ uri: thumbnail }} style={styles.cover} resizeMode="cover"
-                            onError={() => setFailedThumbnail(thumbnail)} />
-                    ) : (
-                        <LinearGradient colors={p.isDark ? ['#273650', '#151D2D'] : ['#E2ECFA', '#BED0E8']}
-                            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                            style={[StyleSheet.absoluteFill, styles.webMissing]}>
-                            <Ionicons name="videocam-outline" size={30} color={p.isDark ? '#C3D8F9' : '#49688D'} />
-                        </LinearGradient>
-                    )}
+                    <VideoThumbnail
+                        thumbnailUrl={thumbnail}
+                        videoUrl={videoUrl}
+                        title={title}
+                        style={styles.cover}
+                    />
                     <View style={styles.webPlay}>
                         <Ionicons name="play" size={16} color="#FFFFFF" />
                     </View>
@@ -72,7 +70,7 @@ function FeedCard({ entry, onPress, grid, columns, desktop }: {
                         <Text numberOfLines={1} style={[styles.webMeta, { color: p.sub }]}>{metadata}</Text>
                         {likes > 0 && (
                             <View style={styles.likes} accessibilityLabel={`${likes} likes`}>
-                                <Ionicons name="heart-outline" size={13} color={p.sub} />
+                                <Text style={[styles.likeSparkle, { color: p.sub }]}>✦</Text>
                                 <Text style={[styles.webMeta, styles.webLikeCount, { color: p.sub }]}>{likes}</Text>
                             </View>
                         )}
@@ -88,9 +86,12 @@ function FeedCard({ entry, onPress, grid, columns, desktop }: {
         <Pressable onPress={onPress} accessibilityRole="button"
             accessibilityLabel={`Watch ${title} by ${creator}`}
             style={[styles.card, cardStyle]}>
-            {showImage && <Image source={{ uri: thumbnail }} style={styles.cover} resizeMode="cover"
-                onError={() => setFailedThumbnail(thumbnail)} />}
-            {!showImage && <View style={styles.missingCover}><Ionicons name="videocam-outline" size={26} color="#D9E4FF" /></View>}
+            <VideoThumbnail
+                thumbnailUrl={thumbnail}
+                videoUrl={videoUrl}
+                title={title}
+                style={styles.cover}
+            />
             <LinearGradient
                 colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.52)', 'rgba(0,0,0,0.88)']}
                 locations={[0, 0.35, 0.7, 1]}
@@ -107,7 +108,10 @@ function FeedCard({ entry, onPress, grid, columns, desktop }: {
                         <View style={styles.creatorAvatar}><Ionicons name="play" size={10} color="#8BB8F3" /></View>
                         <Text style={styles.creatorName} numberOfLines={1}>{creator || 'Datariot'}</Text>
                     </View>
-                    <View style={styles.likes}><Ionicons name="heart" size={13} color="#D5E2FF" /><Text style={styles.likesText}>{external ? 0 : (entry.video.likes || 0)}</Text></View>
+                    <View style={styles.likes}>
+                        <Text style={styles.likeSparkle}>✦</Text>
+                        <Text style={styles.likesText}>{external ? 0 : (entry.video.likes || 0)}</Text>
+                    </View>
                 </View>
             </View>
         </Pressable>
@@ -174,18 +178,59 @@ export function CuratedFeedIntro({ desktop = false }: { desktop?: boolean }) {
     );
 }
 
-export function CuratedFeed({ videos, reels, grid, isFocused, paddingTop, onEndReached, onSelectNative, fetchError, loading, desktop = false, onRetry, onOpenOrvelis }: Props) {
+function FeedSkeletonGrid({ columns, desktop, grid, isDark }: { columns: number; desktop: boolean; grid?: boolean; isDark: boolean }) {
+    const items = Array.from({ length: Math.max(columns * 2, 4) }, (_, i) => i);
+    if (desktop) {
+        return (
+            <View style={styles.webRow}>
+                {items.map(i => (
+                    <View key={`skel-${i}`} style={[styles.webCell, { width: `${100 / columns}%` }]}>
+                        <View style={styles.webCard}>
+                            <View style={styles.webCover}>
+                                <PosterArt isDark={isDark} glyph={false} />
+                            </View>
+                            <View style={styles.webDetails}>
+                                <View style={[styles.skeletonLine, { width: '80%', height: 16, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]} />
+                                <View style={[styles.skeletonLine, { width: '45%', height: 12, marginTop: 7, backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)' }]} />
+                            </View>
+                        </View>
+                    </View>
+                ))}
+            </View>
+        );
+    }
+    const cardStyle = grid ? styles.squareCard : (columns > 1 ? styles.compactCard : styles.mobileCard);
+    return (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {items.map(i => (
+                <View key={`skel-m-${i}`} style={{ width: `${100 / columns}%`, padding: 6 }}>
+                    <View style={[styles.card, cardStyle]}>
+                        <PosterArt isDark={isDark} glyph={false} />
+                    </View>
+                </View>
+            ))}
+        </View>
+    );
+}
+
+export function CuratedFeed({ videos, reels, grid, isFocused, paddingTop, onEndReached, onSelectNative, fetchError, loading, desktop = false, onRetry, onOpenOrvelis, category }: Props) {
     const { theme } = useTheme();
+    const p = usePalette();
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const { handleScroll } = useNavVisibility();
+    const listRef = useRef<FlatList<CuratedFeedEntry>>(null);
     const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
     const [failed, setFailed] = useState(false);
     const [openingError, setOpeningError] = useState(false);
     const data = useMemo(() => mergeFeedEntries(videos, reels), [videos, reels]);
-    const columns = desktop ? grid ? 3 : 2 : grid ? (width > 1000 ? 3 : 2) : (width > 560 ? 2 : 1);
+    const columns = desktop ? grid ? (width >= 1520 ? 4 : 3) : 2 : grid ? (width > 1000 ? 3 : 2) : (width > 560 ? 2 : 1);
     const selectedIndex = reels.findIndex(reel => reel.source_url === selectedUrl);
     const selected = reels[selectedIndex];
+
+    useEffect(() => {
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }, [category]);
 
     useEffect(() => {
         if (!isFocused) setSelectedUrl(null);
@@ -201,6 +246,7 @@ export function CuratedFeed({ videos, reels, grid, isFocused, paddingTop, onEndR
     return (
         <>
             <FlatList
+                ref={listRef}
                 key={`curated-${desktop}-${columns}`}
                 data={data}
                 keyExtractor={entry => entry.key}
@@ -216,10 +262,12 @@ export function CuratedFeed({ videos, reels, grid, isFocused, paddingTop, onEndR
                 maxToRenderPerBatch={8}
                 windowSize={5}
                 ListHeaderComponent={desktop ? undefined : CuratedFeedIntro}
-                ListEmptyComponent={desktop ? (
+                ListEmptyComponent={loading ? (
+                    <FeedSkeletonGrid columns={columns} desktop={desktop} grid={grid} isDark={p.isDark} />
+                ) : desktop ? (
                     <View accessibilityLiveRegion="polite" style={styles.webEmpty}>
                         <Text style={[styles.webMeta, { color: theme.colors.text.secondary }]}>
-                            {loading ? 'Loading videos…' : fetchError ? 'Couldn’t load videos.' : 'No videos in this topic yet.'}
+                            {fetchError ? 'Couldn’t load videos.' : 'No videos in this topic yet.'}
                         </Text>
                         {!loading && fetchError && onRetry && (
                             <Pressable accessibilityRole="button" style={styles.webRetry} onPress={onRetry}>
@@ -227,7 +275,7 @@ export function CuratedFeed({ videos, reels, grid, isFocused, paddingTop, onEndR
                             </Pressable>
                         )}
                     </View>
-                ) : <Text style={[styles.heading, { color: theme.colors.text.secondary }]}>{loading ? 'Loading videos…' : fetchError ? `Could not load videos: ${fetchError}` : 'No playable videos available.'}</Text>}
+                ) : <Text style={[styles.heading, { color: theme.colors.text.secondary }]}>{fetchError ? `Could not load videos: ${fetchError}` : 'No playable videos available.'}</Text>}
                 renderItem={({ item }) => (
                     <View style={desktop ? [styles.webCell, { width: `${100 / columns}%` }] : { width: `${100 / columns}%`, padding: 6 }}>
                         <FeedCard entry={item} grid={grid} columns={columns} desktop={desktop} onPress={() => {
@@ -328,6 +376,7 @@ const styles = StyleSheet.create({
     creatorAvatar: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#F7FAFF', alignItems: 'center', justifyContent: 'center' },
     creatorName: { color: '#FFFFFF', fontSize: 11, fontWeight: '600', flexShrink: 1 },
     likes: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+    likeSparkle: { fontSize: 12, lineHeight: 13, includeFontPadding: false, color: '#D5E2FF' },
     likesText: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
     heading: { gap: 12, minWidth: 0 },
     introCopy: { gap: 3 },
@@ -355,4 +404,8 @@ const styles = StyleSheet.create({
     playerFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
     openButton: { padding: 14, minHeight: 44, justifyContent: 'center' },
     disabled: { opacity: 0.3 },
+    skeletonLine: {
+        borderRadius: 4,
+        overflow: 'hidden',
+    },
 });

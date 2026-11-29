@@ -1,71 +1,249 @@
 import React from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { interpolate, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import {
+    Platform,
+    View,
+    Animated as RNAnimated,
+    Easing as RNEasing,
+    type StyleProp,
+    type ViewStyle,
+} from 'react-native';
+import Animated, {
+    interpolate,
+    useAnimatedStyle,
+    type SharedValue,
+} from 'react-native-reanimated';
+import { useTheme } from '../Theme/ThemeProvider';
 
-type Props = {
+export type OrvelisMarkMode = 'ambient' | 'thinking' | 'static';
+
+export interface OrvelisMarkProps {
     size?: number;
     color?: string;
     coreColor?: string;
     style?: StyleProp<ViewStyle>;
+    mode?: OrvelisMarkMode;
+    thinking?: boolean;
+    animated?: boolean;
     pressProgress?: SharedValue<number>;
-};
+    accessibilityLabel?: string;
+}
 
-/** An asymmetric, broken glyph; every surface uses the same native geometry. */
-export function OrvelisMark({ size = 24, color = '#D9E4FF', coreColor = color, style, pressProgress }: Props) {
-    const resting = useSharedValue(1);
-    const progress = pressProgress ?? resting;
-    const spine = useAnimatedStyle(() => ({
-        transform: [
-            { translateX: interpolate(progress.value, [0, .22, .48, .7, 1], [0, -size * .08, size * .03, -size * .015, 0]) },
-            { rotate: `${interpolate(progress.value, [0, .22, .48, .7, 1], [-19, -48, -10, -23, -19])}deg` },
-            { scaleY: interpolate(progress.value, [0, .22, .48, 1], [1, .78, 1.12, 1]) },
-        ],
-    }));
-    const hook = useAnimatedStyle(() => ({
-        transform: [
-            { translateX: interpolate(progress.value, [0, .22, .48, 1], [0, size * .12, -size * .04, 0]) },
-            { translateY: interpolate(progress.value, [0, .22, .48, 1], [0, size * .07, -size * .04, 0]) },
-            { rotate: `${interpolate(progress.value, [0, .22, .48, .7, 1], [31, 80, 15, 38, 31])}deg` },
-        ],
-    }));
-    const core = useAnimatedStyle(() => ({
-        transform: [
-            { translateX: interpolate(progress.value, [0, .22, .48, .7, 1], [0, size * .14, -size * .07, size * .025, 0]) },
-            { translateY: interpolate(progress.value, [0, .22, .48, 1], [0, -size * .08, size * .05, 0]) },
-            { rotate: `${interpolate(progress.value, [0, .22, .48, 1], [-28, 55, -60, -28])}deg` },
-            { scaleX: interpolate(progress.value, [0, .22, .48, 1], [1, 1.7, .7, 1]) },
-        ],
-    }));
-    const fragment = useAnimatedStyle(() => ({
-        transform: [
-            { translateY: interpolate(progress.value, [0, .22, .48, .7, 1], [0, -size * .09, size * .05, -size * .02, 0]) },
-            { rotate: `${interpolate(progress.value, [0, .22, .48, 1], [-38, 35, -55, -38])}deg` },
-        ],
-    }));
+/**
+ * Orvelis motion mark: precision two-arc rotating direction.
+ *
+ * - Ambient: one eased rotation with a rest (6.4s loop).
+ * - Thinking: continuous linear spin (1.4s loop).
+ * - Static: still state (honors prefers-reduced-motion).
+ *
+ * Light palette: Ink #31435E / Ice #A5BCDF
+ * Dark palette:  Ink #D9E4FF / Ice #809CC6
+ */
+export function OrvelisMark({
+    size = 24,
+    color,
+    coreColor,
+    style,
+    mode,
+    thinking,
+    animated = true,
+    pressProgress,
+    accessibilityLabel,
+}: OrvelisMarkProps) {
+    let isDark = false;
+    try {
+        const themeCtx = useTheme();
+        isDark = themeCtx.mode === 'dark';
+    } catch {
+        // Safe fallback if used outside ThemeProvider
+    }
+
+    const defaultInk = isDark ? '#D9E4FF' : '#31435E';
+    const defaultIce = isDark ? '#809CC6' : '#A5BCDF';
+
+    const ink = color ?? defaultInk;
+    const ice = (coreColor && coreColor !== color)
+        ? coreColor
+        : (color
+            ? (color === '#D9E4FF' || color === '#FFFFFF' ? '#809CC6' : '#A5BCDF')
+            : defaultIce);
+
+    const effectiveMode: OrvelisMarkMode = !animated
+        ? 'static'
+        : (thinking ? 'thinking' : (mode ?? 'ambient'));
+
+    const pressStyle = useAnimatedStyle(() => {
+        if (!pressProgress) return {};
+        return {
+            transform: [
+                { scale: interpolate(pressProgress.value, [0, 0.45, 1], [0.88, 1.06, 1]) },
+                { rotate: `${interpolate(pressProgress.value, [0, 1], [-18, 0])}deg` },
+            ],
+        };
+    });
+
+    const label = accessibilityLabel ?? 'Orvelis AI';
+
     return (
-        <View accessible={false} pointerEvents="none" style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }, style]}>
-            <Animated.View style={[{
-                position: 'absolute', width: size * .58, height: size * .79,
-                left: size * .12, top: size * .08, borderWidth: size * .085,
-                borderColor: color, borderRightColor: 'transparent',
-                borderTopLeftRadius: size * .34, borderBottomLeftRadius: size * .16,
-                borderTopRightRadius: size * .12, borderBottomRightRadius: size * .3,
-            }, spine]} />
-            <Animated.View style={[{
-                position: 'absolute', width: size * .42, height: size * .56,
-                left: size * .42, top: size * .36, borderWidth: size * .085,
-                borderColor: color, borderLeftColor: 'transparent', borderTopColor: 'transparent',
-                borderBottomRightRadius: size * .21, borderTopRightRadius: size * .13,
-                borderBottomLeftRadius: size * .11,
-            }, hook]} />
-            <Animated.View style={[{
-                position: 'absolute', width: size * .17, height: size * .23,
-                left: size * .45, top: size * .34, borderRadius: size * .07, backgroundColor: coreColor,
-            }, core]} />
-            <Animated.View style={[{
-                position: 'absolute', width: size * .09, height: size * .21,
-                left: size * .77, top: size * .08, borderRadius: size * .035, backgroundColor: color,
-            }, fragment]} />
+        <Animated.View
+            accessible={false}
+            pointerEvents="none"
+            style={[
+                {
+                    width: size,
+                    height: size,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                },
+                pressProgress ? pressStyle : undefined,
+                style,
+            ]}
+        >
+            {Platform.OS === 'web' ? (
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 128 128"
+                    fill="none"
+                    data-orvelis-mode={effectiveMode}
+                    role="img"
+                    aria-label={label}
+                    style={{
+                        width: size,
+                        height: size,
+                        display: 'block',
+                        ['--orvelis-ink' as any]: ink,
+                        ['--orvelis-ice' as any]: ice,
+                    }}
+                >
+                    <title>{label}</title>
+                    <style>{`
+                        .orv-ink { stroke: var(--orvelis-ink, ${ink}); }
+                        .orv-ice { stroke: var(--orvelis-ice, ${ice}); }
+                        .orv-motion {
+                            transform-origin: 64px 64px;
+                            animation: orvelis-orbit 6.4s cubic-bezier(.77,0,.175,1) infinite;
+                        }
+                        @keyframes orvelis-orbit {
+                            0%, 18% { transform: rotate(0deg); }
+                            75%, 100% { transform: rotate(360deg); }
+                        }
+                        svg[data-orvelis-mode="thinking"] .orv-motion {
+                            animation: orvelis-spin 1.4s linear infinite;
+                        }
+                        svg[data-orvelis-mode="static"] .orv-motion {
+                            animation: none;
+                        }
+                        @keyframes orvelis-spin {
+                            to { transform: rotate(360deg); }
+                        }
+                        @media (prefers-reduced-motion: reduce) {
+                            .orv-motion { animation: none !important; }
+                        }
+                    `}</style>
+                    <g transform="rotate(38 64 64)">
+                        <g
+                            className="orv-motion"
+                            strokeWidth={12}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <path
+                                className="orv-ink"
+                                stroke={ink}
+                                d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837"
+                            />
+                            <path
+                                className="orv-ice"
+                                stroke={ice}
+                                d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163"
+                            />
+                        </g>
+                    </g>
+                </svg>
+            ) : (
+                <NativeOrvelisMark
+                    size={size}
+                    ink={ink}
+                    ice={ice}
+                    mode={effectiveMode}
+                />
+            )}
+        </Animated.View>
+    );
+}
+
+function NativeOrvelisMark({
+    size,
+    ink,
+    ice,
+    mode,
+}: {
+    size: number;
+    ink: string;
+    ice: string;
+    mode: OrvelisMarkMode;
+}) {
+    const spinAnim = React.useRef(new RNAnimated.Value(0)).current;
+
+    React.useEffect(() => {
+        if (mode === 'static') {
+            spinAnim.setValue(0);
+            return;
+        }
+        const duration = mode === 'thinking' ? 1400 : 6400;
+        const animation = RNAnimated.loop(
+            RNAnimated.timing(spinAnim, {
+                toValue: 1,
+                duration,
+                easing: mode === 'thinking' ? RNEasing.linear : RNEasing.bezier(0.77, 0, 0.175, 1),
+                useNativeDriver: true,
+            })
+        );
+        animation.start();
+        return () => animation.stop();
+    }, [mode, spinAnim]);
+
+    const rotate = spinAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: ['0deg', '360deg'],
+    });
+
+    const w = size * (70 / 128);
+    const h = size * (90 / 128);
+    const stroke = Math.max(1.5, size * (12 / 128));
+
+    return (
+        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ transform: [{ rotate: '38deg' }] }}>
+                <RNAnimated.View style={{ width: w, height: h, transform: [{ rotate }] }}>
+                    <View
+                        style={{
+                            position: 'absolute',
+                            left: 0,
+                            top: 0,
+                            width: w,
+                            height: h,
+                            borderWidth: stroke,
+                            borderColor: ink,
+                            borderRightColor: 'transparent',
+                            borderRadius: h / 2,
+                        }}
+                    />
+                    <View
+                        style={{
+                            position: 'absolute',
+                            left: 0,
+                            top: 0,
+                            width: w,
+                            height: h,
+                            borderWidth: stroke,
+                            borderColor: ice,
+                            borderLeftColor: 'transparent',
+                            borderRadius: h / 2,
+                        }}
+                    />
+                </RNAnimated.View>
+            </View>
         </View>
     );
 }

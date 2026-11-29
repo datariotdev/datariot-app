@@ -1,33 +1,61 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable,
-    ScrollView, StyleSheet, Text, TextInput, View,
+    ActivityIndicator,
+    Alert,
+    Image,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+    useWindowDimensions,
 } from 'react-native';
-import { useNavigation, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useNavigation } from 'expo-router';
+import { Ionicons, Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
-import { SafeAreaView } from '@components/UI/SafeAreaView';
-import { lightColors } from '@components/Theme/ThemeProvider';
-import { useAuth } from '@lib/supabase/hooks/useAuth';
-import { supabase } from '@lib/supabase/client';
+import { usePalette } from '@/design-system/palette';
+import { useTheme } from '@/components/Theme/ThemeProvider';
+import { useAuth } from '@/lib/supabase/hooks/useAuth';
+import { supabase } from '@/lib/supabase/client';
+import { validateUsernameFormat } from '@/lib/utils/authValidation';
 
-type ImageKind = 'avatar' | 'cover';
+type ImageKind = 'avatar';
 type ProfileImage = { uri: string; asset?: ImagePicker.ImagePickerAsset };
 
-const profileFields = 'username, display_name, bio, avatar_url, banner_url';
-const { background, primary, surface, text } = lightColors;
-
-function errorMessage(error: unknown, fallback: string) {
-    return error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
-        ? error.message : fallback;
+interface InitialProfile {
+    username: string;
+    displayName: string;
+    bio: string;
+    avatarUri: string | null;
 }
 
-async function uploadImage(image: ProfileImage | null, kind: ImageKind, userId: string) {
-    if (!image?.asset) return image?.uri ?? null;
+const PROFILE_FIELDS = 'username, display_name, bio, avatar_url';
+
+const BIO_SUGGESTIONS = [
+    'Tech & AI',
+    'Builder',
+    'Philosophy',
+    'Markets & Macro',
+    'Curious Mind',
+];
+
+function errorMessage(error: unknown, fallback: string): string {
+    return error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+        ? error.message
+        : fallback;
+}
+
+async function uploadImage(image: ProfileImage | null, kind: ImageKind, userId: string): Promise<string | null> {
+    if (!image) return null;
+    if (!image.asset) return image.uri ?? null;
 
     const { asset } = image;
     const mimeType = asset.mimeType?.startsWith('image/') ? asset.mimeType : undefined;
@@ -37,6 +65,7 @@ async function uploadImage(image: ProfileImage | null, kind: ImageKind, userId: 
     const bytes = Platform.OS === 'web'
         ? await (asset.file || await (await fetch(asset.uri)).blob()).arrayBuffer()
         : decode(await FileSystem.readAsStringAsync(asset.uri, { encoding: 'base64' }));
+
     const bucket = supabase.storage.from('avatars');
     const { error } = await bucket.upload(path, bytes, { contentType });
     if (error) throw error;
@@ -46,39 +75,61 @@ async function uploadImage(image: ProfileImage | null, kind: ImageKind, userId: 
 export default function EditProfile() {
     const router = useRouter();
     const navigation = useNavigation();
+    const p = usePalette();
+    const { mode } = useTheme();
     const { user } = useAuth();
     const userId = user?.id;
+    const { width } = useWindowDimensions();
+    const isDesktop = width >= 880;
+
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [saveError, setSaveError] = useState('');
+    const [saveSuccess, setSaveSuccess] = useState(false);
     const [saving, setSaving] = useState(false);
     const [picking, setPicking] = useState(false);
     const [retry, setRetry] = useState(0);
+
     const [username, setUsername] = useState('');
     const [displayName, setDisplayName] = useState('');
     const [bio, setBio] = useState('');
     const [avatar, setAvatar] = useState<ProfileImage | null>(null);
-    const [cover, setCover] = useState<ProfileImage | null>(null);
+
+    const [initialState, setInitialState] = useState<InitialProfile | null>(null);
+    const [focusedField, setFocusedField] = useState<'displayName' | 'username' | 'bio' | null>(null);
+
     const busy = useRef(false);
 
+    // Load initial profile data
     useEffect(() => {
         let active = true;
         setLoading(true);
         setLoadError('');
         setSaveError('');
+        setSaveSuccess(false);
 
         async function loadProfile() {
             try {
                 if (!userId || !supabase) throw new Error('Sign in to edit your profile.');
-                const { data, error } = await supabase.from('profiles')
-                    .select(profileFields).eq('id', userId).maybeSingle();
-                if (error) throw error;
+
+                const profileRes = await supabase.from('profiles').select(PROFILE_FIELDS).eq('id', userId).maybeSingle();
+
+                if (profileRes.error) throw profileRes.error;
                 if (!active) return;
-                setUsername(data?.username || '');
-                setDisplayName(data?.display_name || '');
-                setBio(data?.bio || '');
-                setAvatar(data?.avatar_url ? { uri: data.avatar_url } : null);
-                setCover(data?.banner_url ? { uri: data.banner_url } : null);
+
+                const data = profileRes.data;
+                const loadedInitial: InitialProfile = {
+                    username: data?.username || '',
+                    displayName: data?.display_name || '',
+                    bio: data?.bio || '',
+                    avatarUri: data?.avatar_url || null,
+                };
+
+                setInitialState(loadedInitial);
+                setUsername(loadedInitial.username);
+                setDisplayName(loadedInitial.displayName);
+                setBio(loadedInitial.bio);
+                setAvatar(loadedInitial.avatarUri ? { uri: loadedInitial.avatarUri } : null);
             } catch (error) {
                 if (active) setLoadError(errorMessage(error, 'Couldn’t load your profile.'));
             } finally {
@@ -90,29 +141,66 @@ export default function EditProfile() {
         return () => { active = false; };
     }, [userId, retry]);
 
-    const pickImage = async (kind: ImageKind) => {
+    // Validation
+    const usernameValidation = useMemo(() => {
+        if (!username.trim()) {
+            return { valid: false, error: 'Username is required' };
+        }
+        return validateUsernameFormat(username);
+    }, [username]);
+
+    const isDirty = useMemo(() => {
+        if (!initialState) return false;
+        const currentAvatarUri = avatar?.uri || null;
+        return (
+            username.trim() !== initialState.username.trim() ||
+            displayName.trim() !== initialState.displayName.trim() ||
+            bio.trim() !== initialState.bio.trim() ||
+            currentAvatarUri !== initialState.avatarUri
+        );
+    }, [initialState, username, displayName, bio, avatar]);
+
+    const canSave = !loading && !saving && isDirty && usernameValidation.valid && displayName.trim().length > 0;
+
+    const pickAvatar = async () => {
         if (busy.current) return;
         busy.current = true;
         setPicking(true);
+        setSaveSuccess(false);
         try {
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images'],
-                allowsEditing: kind === 'avatar' || Platform.OS === 'android',
-                aspect: kind === 'avatar' ? [1, 1] : [7, 2],
-                quality: 0.8,
+                allowsEditing: true,
+                aspect: [1, 1],
+                quality: 0.85,
             });
             const asset = result.assets?.[0];
             if (asset) {
-                const setImage = kind === 'avatar' ? setAvatar : setCover;
-                setImage({ uri: asset.uri, asset });
+                setAvatar({ uri: asset.uri, asset });
                 setSaveError('');
             }
         } catch (error) {
-            setSaveError(errorMessage(error, 'Couldn’t open your photos.'));
+            setSaveError(errorMessage(error, 'Couldn’t open image picker.'));
         } finally {
             busy.current = false;
             setPicking(false);
         }
+    };
+
+    const removeAvatar = () => {
+        setAvatar(null);
+        setSaveError('');
+        setSaveSuccess(false);
+    };
+
+    const handleReset = () => {
+        if (!initialState) return;
+        setUsername(initialState.username);
+        setDisplayName(initialState.displayName);
+        setBio(initialState.bio);
+        setAvatar(initialState.avatarUri ? { uri: initialState.avatarUri } : null);
+        setSaveError('');
+        setSaveSuccess(false);
     };
 
     const goBack = useCallback(() => {
@@ -122,163 +210,876 @@ export default function EditProfile() {
         }
     }, [router]);
 
-    const saveProfile = async () => {
-        if (busy.current || loading || loadError || !userId || !supabase) return;
+    const saveProfile = useCallback(async () => {
+        if (busy.current || loading || !userId || !supabase) return;
+
+        const validation = validateUsernameFormat(username);
+        if (!validation.valid) {
+            setSaveError(validation.error || 'Please enter a valid username.');
+            return;
+        }
+
         busy.current = true;
         setSaving(true);
         setSaveError('');
+        setSaveSuccess(false);
         let saved = false;
+
         try {
-            const avatarUrl = await uploadImage(avatar, 'avatar', userId);
-            if (avatar?.asset && avatarUrl) setAvatar({ uri: avatarUrl });
-            const bannerUrl = await uploadImage(cover, 'cover', userId);
-            if (cover?.asset && bannerUrl) setCover({ uri: bannerUrl });
+            let avatarUrl: string | null = null;
+            if (avatar?.asset) {
+                avatarUrl = await uploadImage(avatar, 'avatar', userId);
+                if (avatarUrl) setAvatar({ uri: avatarUrl });
+            } else if (avatar?.uri) {
+                avatarUrl = avatar.uri;
+            }
+
+            const cleanUser = validation.cleanedUsername || username.trim();
+            const cleanDisplay = displayName.trim();
+            const cleanBio = bio.trim();
 
             const { error } = await supabase.from('profiles').upsert({
                 id: userId,
-                username: username.trim(),
-                display_name: displayName.trim(),
-                bio: bio.trim(),
+                username: cleanUser,
+                display_name: cleanDisplay,
+                bio: cleanBio,
                 avatar_url: avatarUrl,
-                banner_url: bannerUrl,
                 updated_at: new Date().toISOString(),
             }).select('id').single();
+
             if (error) throw error;
+
             saved = true;
+            setInitialState({
+                username: cleanUser,
+                displayName: cleanDisplay,
+                bio: cleanBio,
+                avatarUri: avatarUrl,
+            });
+            setSaveSuccess(true);
         } catch (error) {
-            setSaveError(errorMessage(error, 'Couldn’t save your changes. Please try again.'));
+            setSaveError(errorMessage(error, 'Couldn’t save profile changes. Please try again.'));
         } finally {
             busy.current = false;
             setSaving(false);
         }
-        if (saved && navigation.isFocused()) goBack();
+
+        if (saved) {
+            setTimeout(() => {
+                if (navigation.isFocused()) goBack();
+            }, 600);
+        }
+    }, [loading, userId, username, displayName, bio, avatar, navigation, goBack]);
+
+    // Keyboard shortcut on web: Cmd+S / Ctrl+S to save
+    useEffect(() => {
+        if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                if (canSave) void saveProfile();
+            } else if (e.key === 'Escape') {
+                goBack();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [canSave, saveProfile, goBack]);
+
+    const addSuggestionToBio = (tag: string) => {
+        setBio(prev => {
+            const trimmed = prev.trim();
+            if (!trimmed) return tag;
+            if (trimmed.includes(tag)) return prev;
+            if (trimmed.length + tag.length + 3 > 160) return prev;
+            return `${trimmed} · ${tag}`;
+        });
+        setSaveSuccess(false);
     };
 
-    const disabled = loading || saving || picking || !!loadError;
-    const inputStyle = [styles.input, { color: text.primary, backgroundColor: surface.elevated, borderColor: surface.borderHover }];
-    const labelStyle = [styles.label, { color: text.primary }];
-    const initial = (displayName.trim()[0] || username.trim()[0] || user?.email?.[0] || 'U').toUpperCase();
+    const initialLetter = (displayName.trim()[0] || username.trim()[0] || user?.email?.[0] || 'U').toUpperCase();
 
     return (
-        <SafeAreaView style={styles.screen}>
-            <StatusBar style="dark" />
-            <View style={[styles.toolbar, { borderColor: surface.border }]}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={goBack} disabled={saving || picking}
-                    style={[styles.back, { backgroundColor: surface.elevated }]}>
-                    <Ionicons name="arrow-back" size={22} color={text.primary} />
-                </Pressable>
-                <Text numberOfLines={1} style={[styles.title, { color: text.primary }]}>Edit profile</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="Save profile"
-                    accessibilityState={{ disabled, busy: saving }} disabled={disabled} onPress={saveProfile}
-                    style={[styles.save, disabled && !saving && styles.disabled]}>
-                    {saving ? <ActivityIndicator color={text.primary} />
-                        : <Text style={[styles.buttonText, { color: text.primary }]}>Save</Text>}
-                </Pressable>
-            </View>
+        <View style={[styles.root, { backgroundColor: p.bg }]}>
+            <StatusBar style={p.isDark ? 'light' : 'dark'} />
+            <SafeAreaView style={styles.safeArea}>
+                <View style={styles.shell}>
+                    {/* Top Navigation Bar */}
+                    <View style={[styles.toolbar, { borderBottomColor: p.border }]}>
+                        <View style={styles.toolbarLeft}>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Go back"
+                                onPress={goBack}
+                                disabled={saving || picking}
+                                style={({ pressed }) => [
+                                    styles.backButton,
+                                    { borderColor: p.border, backgroundColor: p.card },
+                                    pressed && { opacity: 0.7 },
+                                ]}
+                            >
+                                <Ionicons name="arrow-back" size={18} color={p.text} />
+                            </Pressable>
+                            <View style={styles.breadcrumbContainer}>
+                                <Text style={[styles.breadcrumb, { color: p.text, fontFamily: p.fonts.medium }]}>
+                                    datariot
+                                    <Text style={{ color: p.faint, fontFamily: p.fonts.regular }}> / profile / </Text>
+                                    <Text style={{ color: p.sub, fontFamily: p.fonts.medium }}>edit</Text>
+                                </Text>
+                            </View>
+                        </View>
 
-            {loading ? <ActivityIndicator style={styles.loading} color={primary.DEFAULT} />
-                : loadError ? (
-                    <View style={styles.loadError}>
-                        <Text style={[styles.subtitle, { color: text.primary }]}>{loadError}</Text>
-                        <Pressable accessibilityRole="button" onPress={() => setRetry(value => value + 1)} style={styles.retry}>
-                            <Text style={[styles.buttonText, { color: primary.DEFAULT }]}>Try again</Text>
-                        </Pressable>
-                    </View>
-                ) : (
-                    <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-                        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-                            {saveError ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
-                                style={[styles.subtitle, styles.saveError, { color: text.primary, backgroundColor: background.secondary }]}>{saveError}</Text> : null}
-                            <View style={[styles.preview, { backgroundColor: background.secondary, borderColor: surface.border }]}>
-                                <Text style={[styles.eyebrow, { color: text.secondary }]}>PROFILE PREVIEW</Text>
-                                <Pressable accessibilityRole="button" accessibilityLabel="Change cover photo" disabled={disabled}
-                                    onPress={() => pickImage('cover')} style={styles.cover}>
-                                    <LinearGradient colors={[surface.elevated, primary.glowStrong]}
-                                        start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-                                    {cover ? <Image source={{ uri: cover.uri }} style={StyleSheet.absoluteFill} /> : null}
-                                    <View style={[styles.coverButton, { backgroundColor: background.primary }]}>
-                                        <Ionicons name="image-outline" size={16} color={text.primary} />
-                                        <Text style={[styles.buttonText, { color: text.primary }]}>{cover ? 'Change cover' : 'Add cover'}</Text>
+                        <View style={styles.toolbarRight}>
+                            {/* Unsaved / Saved status indicator */}
+                            <View style={[styles.statusBadge, { backgroundColor: p.soft }]}>
+                                {saving ? (
+                                    <View style={styles.statusRow}>
+                                        <ActivityIndicator size="small" color={p.accent} />
+                                        <Text style={[styles.statusText, { color: p.sub, fontFamily: p.fonts.medium }]}>Saving...</Text>
                                     </View>
+                                ) : saveSuccess ? (
+                                    <View style={styles.statusRow}>
+                                        <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                                        <Text style={[styles.statusText, { color: '#10B981', fontFamily: p.fonts.medium }]}>Saved</Text>
+                                    </View>
+                                ) : isDirty ? (
+                                    <View style={styles.statusRow}>
+                                        <View style={[styles.statusDot, { backgroundColor: '#F59E0B' }]} />
+                                        <Text style={[styles.statusText, { color: p.sub, fontFamily: p.fonts.medium }]}>Unsaved changes</Text>
+                                    </View>
+                                ) : (
+                                    <View style={styles.statusRow}>
+                                        <Ionicons name="checkmark" size={13} color={p.faint} />
+                                        <Text style={[styles.statusText, { color: p.faint, fontFamily: p.fonts.regular }]}>Up to date</Text>
+                                    </View>
+                                )}
+                            </View>
+
+                            {/* Discard button */}
+                            {isDirty && (
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Discard changes"
+                                    onPress={handleReset}
+                                    disabled={saving}
+                                    style={({ pressed }) => [
+                                        styles.discardButton,
+                                        { borderColor: p.border },
+                                        pressed && { opacity: 0.6 },
+                                    ]}
+                                >
+                                    <Text style={[styles.discardText, { color: p.sub, fontFamily: p.fonts.medium }]}>Reset</Text>
                                 </Pressable>
-                                <View style={styles.identity}>
-                                    <Pressable accessibilityRole="button" accessibilityLabel="Change profile photo" disabled={disabled}
-                                        onPress={() => pickImage('avatar')} style={styles.avatarButton}>
-                                        <View style={[styles.avatar, { backgroundColor: surface.elevated, borderColor: background.secondary }]}>
-                                            {avatar ? <Image source={{ uri: avatar.uri }} style={StyleSheet.absoluteFill} />
-                                                : <Text style={[styles.initial, { color: primary.DEFAULT }]}>{initial}</Text>}
-                                        </View>
-                                        <View style={[styles.camera, { backgroundColor: primary.DEFAULT, borderColor: background.secondary }]}>
-                                            <Ionicons name="camera-outline" size={15} color={primary.onPrimary} />
-                                        </View>
-                                    </Pressable>
-                                    <View style={styles.identityText}>
-                                        <Text numberOfLines={2} style={[styles.name, { color: text.primary }]}>{displayName.trim() || 'Your name'}</Text>
-                                        <Text numberOfLines={1} style={[styles.subtitle, { color: text.secondary }]}>@{username.trim() || 'username'}</Text>
-                                    </View>
-                                </View>
-                            </View>
+                            )}
 
-                            <View style={styles.form}>
-                                <View>
-                                    <Text style={labelStyle}>Display name</Text>
-                                    <TextInput accessibilityLabel="Display name" style={inputStyle} value={displayName}
-                                        editable={!saving} onChangeText={setDisplayName} placeholder="Your name" placeholderTextColor={text.secondary} />
+                            {/* Save button */}
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Save profile"
+                                disabled={!canSave}
+                                onPress={() => { void saveProfile(); }}
+                                style={({ pressed }) => [
+                                    styles.saveButton,
+                                    {
+                                        backgroundColor: canSave
+                                            ? (p.isDark ? '#D9E4FF' : '#4C6EF5')
+                                            : p.soft,
+                                    },
+                                    !canSave && styles.saveButtonDisabled,
+                                    pressed && canSave && { opacity: 0.85 },
+                                ]}
+                            >
+                                {saving ? (
+                                    <ActivityIndicator size="small" color={p.isDark ? '#07080C' : '#FFFFFF'} />
+                                ) : (
+                                    <View style={styles.saveContent}>
+                                        <Ionicons
+                                            name="cloud-upload-outline"
+                                            size={15}
+                                            color={canSave ? (p.isDark ? '#07080C' : '#FFFFFF') : p.faint}
+                                        />
+                                        <Text
+                                            style={[
+                                                styles.saveText,
+                                                {
+                                                    color: canSave ? (p.isDark ? '#07080C' : '#FFFFFF') : p.faint,
+                                                    fontFamily: p.fonts.semibold,
+                                                },
+                                            ]}
+                                        >
+                                            Save changes
+                                        </Text>
+                                        {Platform.OS === 'web' && isDesktop && canSave && (
+                                            <View style={[styles.shortcutTag, { backgroundColor: p.isDark ? 'rgba(7,8,12,0.15)' : 'rgba(255,255,255,0.25)' }]}>
+                                                <Text style={[styles.shortcutText, { color: p.isDark ? '#07080C' : '#FFFFFF', fontFamily: p.fonts.tech }]}>⌘S</Text>
+                                            </View>
+                                        )}
+                                    </View>
+                                )}
+                            </Pressable>
+                        </View>
+                    </View>
+
+                    {/* Main Content Area */}
+                    {loading ? (
+                        <View style={styles.centerContainer}>
+                            <ActivityIndicator size="large" color={p.accent} />
+                            <Text style={[styles.loadingText, { color: p.sub, fontFamily: p.fonts.medium }]}>Loading profile studio...</Text>
+                        </View>
+                    ) : loadError ? (
+                        <View style={styles.centerContainer}>
+                            <View style={[styles.errorCard, { borderColor: p.danger, backgroundColor: p.card }]}>
+                                <Ionicons name="alert-circle-outline" size={32} color={p.danger} />
+                                <Text style={[styles.errorTitle, { color: p.text, fontFamily: p.fonts.semibold }]}>Couldn’t load profile</Text>
+                                <Text style={[styles.errorSubtitle, { color: p.sub, fontFamily: p.fonts.regular }]}>{loadError}</Text>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() => setRetry(val => val + 1)}
+                                    style={[styles.retryButton, { backgroundColor: p.accent }]}
+                                >
+                                    <Text style={[styles.retryText, { color: p.onAccent, fontFamily: p.fonts.semibold }]}>Try again</Text>
+                                </Pressable>
+                            </View>
+                        </View>
+                    ) : (
+                        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                            <ScrollView
+                                keyboardShouldPersistTaps="handled"
+                                contentContainerStyle={[styles.scrollContent, isDesktop && styles.desktopScrollContent]}
+                                showsVerticalScrollIndicator={false}
+                            >
+                                {/* Header Intro */}
+                                <View style={styles.introHeader}>
+                                    <Text style={[styles.introEyebrow, { color: p.faint, fontFamily: p.fonts.tech }]}>CUSTOMIZE IDENTITY</Text>
+                                    <Text style={[styles.introHeadline, { color: p.text, fontFamily: p.fonts.bold }]}>Profile Studio</Text>
+                                    <Text style={[styles.introSubtitle, { color: p.sub, fontFamily: p.fonts.regular }]}>
+                                        Shape how thinkers, debaters, and creators experience your profile on Datariot.
+                                    </Text>
                                 </View>
-                                <View>
-                                    <Text style={labelStyle}>Username</Text>
-                                    <View style={[inputStyle, styles.usernameField]}>
-                                        <Text style={[styles.prefix, { color: text.secondary }]}>@</Text>
-                                        <TextInput accessibilityLabel="Username" style={[styles.usernameInput, { color: text.primary }]}
-                                            value={username} editable={!saving} onChangeText={setUsername} placeholder="username"
-                                            placeholderTextColor={text.secondary} autoCapitalize="none" autoCorrect={false} />
+
+                                {/* Inline Save Error Alert */}
+                                {!!saveError && (
+                                    <View style={[styles.alertBanner, { borderColor: p.danger, backgroundColor: p.card }]}>
+                                        <Ionicons name="warning-outline" size={18} color={p.danger} />
+                                        <Text style={[styles.alertText, { color: p.text, fontFamily: p.fonts.regular }]}>{saveError}</Text>
+                                        <Pressable onPress={() => setSaveError('')}>
+                                            <Ionicons name="close" size={16} color={p.sub} />
+                                        </Pressable>
+                                    </View>
+                                )}
+
+                                {/* Centered Edit Form */}
+                                <View style={[styles.formContainer, isDesktop && styles.desktopFormContainer]}>
+                                    <View style={styles.formColumn}>
+                                        {/* Section 1: Details */}
+                                        <View style={[styles.formCard, { borderColor: p.border, backgroundColor: p.card }]}>
+                                            <View style={styles.formCardHeader}>
+                                                <View style={[styles.cardHeaderIcon, { backgroundColor: p.soft }]}>
+                                                    <Ionicons name="person-outline" size={17} color={p.text} />
+                                                </View>
+                                                <View>
+                                                    <Text style={[styles.cardTitle, { color: p.text, fontFamily: p.fonts.semibold }]}>Identity Details</Text>
+                                                    <Text style={[styles.cardSubtitle, { color: p.sub, fontFamily: p.fonts.regular }]}>How you appear in debates and feeds</Text>
+                                                </View>
+                                            </View>
+
+                                            {/* Display Name Input */}
+                                            <View style={styles.fieldGroup}>
+                                                <View style={styles.fieldHeader}>
+                                                    <Text style={[styles.fieldLabel, { color: p.text, fontFamily: p.fonts.medium }]}>Display Name</Text>
+                                                    <Text style={[styles.charCount, { color: displayName.length > 45 ? p.danger : p.faint, fontFamily: p.fonts.tech }]}>
+                                                        {displayName.length} / 50
+                                                    </Text>
+                                                </View>
+                                                <View
+                                                    style={[
+                                                        styles.inputWrapper,
+                                                        {
+                                                            backgroundColor: p.cardHigh,
+                                                            borderColor: focusedField === 'displayName'
+                                                                ? (p.isDark ? '#D9E4FF' : '#4C6EF5')
+                                                                : p.border,
+                                                        },
+                                                    ]}
+                                                >
+                                                    <TextInput
+                                                        accessibilityLabel="Display Name"
+                                                        value={displayName}
+                                                        onChangeText={text => {
+                                                            if (text.length <= 50) {
+                                                                setDisplayName(text);
+                                                                setSaveSuccess(false);
+                                                            }
+                                                        }}
+                                                        onFocus={() => setFocusedField('displayName')}
+                                                        onBlur={() => setFocusedField(null)}
+                                                        placeholder="Your public name or alias"
+                                                        placeholderTextColor={p.faint}
+                                                        editable={!saving}
+                                                        style={[styles.textInput, { color: p.text, fontFamily: p.fonts.regular }]}
+                                                    />
+                                                    {!!displayName && (
+                                                        <Pressable
+                                                            onPress={() => { setDisplayName(''); setSaveSuccess(false); }}
+                                                            hitSlop={8}
+                                                            style={styles.clearIcon}
+                                                        >
+                                                            <Ionicons name="close-circle" size={17} color={p.faint} />
+                                                        </Pressable>
+                                                    )}
+                                                </View>
+                                                <Text style={[styles.fieldHint, { color: p.faint, fontFamily: p.fonts.regular }]}>
+                                                    Your name displayed on thesis publications and comments.
+                                                </Text>
+                                            </View>
+
+                                            {/* Username Input */}
+                                            <View style={styles.fieldGroup}>
+                                                <View style={styles.fieldHeader}>
+                                                    <Text style={[styles.fieldLabel, { color: p.text, fontFamily: p.fonts.medium }]}>Username</Text>
+                                                    <Text style={[styles.charCount, { color: username.length > 18 ? p.danger : p.faint, fontFamily: p.fonts.tech }]}>
+                                                        {username.length} / 20
+                                                    </Text>
+                                                </View>
+                                                <View
+                                                    style={[
+                                                        styles.inputWrapper,
+                                                        {
+                                                            backgroundColor: p.cardHigh,
+                                                            borderColor: !usernameValidation.valid && username.length > 0
+                                                                ? p.danger
+                                                                : focusedField === 'username'
+                                                                    ? (p.isDark ? '#D9E4FF' : '#4C6EF5')
+                                                                    : p.border,
+                                                        },
+                                                    ]}
+                                                >
+                                                    <View style={[styles.prefixBadge, { backgroundColor: p.soft }]}>
+                                                        <Text style={[styles.prefixText, { color: p.sub, fontFamily: p.fonts.tech }]}>@</Text>
+                                                    </View>
+                                                    <TextInput
+                                                        accessibilityLabel="Username"
+                                                        value={username}
+                                                        onChangeText={text => {
+                                                            const sanitized = text.toLowerCase().replace(/[^a-z0-9_]/g, '');
+                                                            if (sanitized.length <= 20) {
+                                                                setUsername(sanitized);
+                                                                setSaveSuccess(false);
+                                                            }
+                                                        }}
+                                                        onFocus={() => setFocusedField('username')}
+                                                        onBlur={() => setFocusedField(null)}
+                                                        placeholder="username"
+                                                        placeholderTextColor={p.faint}
+                                                        autoCapitalize="none"
+                                                        autoCorrect={false}
+                                                        editable={!saving}
+                                                        style={[styles.textInput, { color: p.text, fontFamily: p.fonts.regular }]}
+                                                    />
+                                                    {usernameValidation.valid && (
+                                                        <Ionicons name="checkmark-circle" size={18} color="#10B981" style={{ marginRight: 10 }} />
+                                                    )}
+                                                </View>
+                                                {!usernameValidation.valid && username.length > 0 ? (
+                                                    <Text style={[styles.fieldError, { color: p.danger, fontFamily: p.fonts.regular }]}>
+                                                        {usernameValidation.error}
+                                                    </Text>
+                                                ) : (
+                                                    <Text style={[styles.fieldHint, { color: p.faint, fontFamily: p.fonts.regular }]}>
+                                                        Unique handle. Only lowercase letters, digits, and underscores (3–20 characters).
+                                                    </Text>
+                                                )}
+                                            </View>
+
+                                            {/* Bio Input */}
+                                            <View style={styles.fieldGroup}>
+                                                <View style={styles.fieldHeader}>
+                                                    <Text style={[styles.fieldLabel, { color: p.text, fontFamily: p.fonts.medium }]}>Bio & Thesis</Text>
+                                                    <Text style={[styles.charCount, { color: bio.length > 150 ? p.danger : p.faint, fontFamily: p.fonts.tech }]}>
+                                                        {bio.length} / 160
+                                                    </Text>
+                                                </View>
+                                                <View
+                                                    style={[
+                                                        styles.inputWrapper,
+                                                        styles.bioWrapper,
+                                                        {
+                                                            backgroundColor: p.cardHigh,
+                                                            borderColor: focusedField === 'bio'
+                                                                ? (p.isDark ? '#D9E4FF' : '#4C6EF5')
+                                                                : p.border,
+                                                        },
+                                                    ]}
+                                                >
+                                                    <TextInput
+                                                        accessibilityLabel="Bio"
+                                                        value={bio}
+                                                        onChangeText={text => {
+                                                            if (text.length <= 160) {
+                                                                setBio(text);
+                                                                setSaveSuccess(false);
+                                                            }
+                                                        }}
+                                                        onFocus={() => setFocusedField('bio')}
+                                                        onBlur={() => setFocusedField(null)}
+                                                        placeholder="What questions drive your thinking? Share your thesis, current focus, or perspective..."
+                                                        placeholderTextColor={p.faint}
+                                                        multiline
+                                                        textAlignVertical="top"
+                                                        editable={!saving}
+                                                        style={[styles.bioInput, { color: p.text, fontFamily: p.fonts.regular }]}
+                                                    />
+                                                </View>
+                                                <Text style={[styles.fieldHint, { color: p.faint, fontFamily: p.fonts.regular }]}>
+                                                    Brief introduction shown on your profile card and debate headers.
+                                                </Text>
+
+                                                {/* Bio Suggestion Chips */}
+                                                <View style={styles.chipsContainer}>
+                                                    <Text style={[styles.chipsTitle, { color: p.faint, fontFamily: p.fonts.tech }]}>QUICK ADD:</Text>
+                                                    <View style={styles.chipsRow}>
+                                                        {BIO_SUGGESTIONS.map(tag => (
+                                                            <Pressable
+                                                                key={tag}
+                                                                onPress={() => addSuggestionToBio(tag)}
+                                                                style={({ pressed }) => [
+                                                                    styles.chipPill,
+                                                                    { backgroundColor: p.soft, borderColor: p.border },
+                                                                    pressed && { opacity: 0.6 },
+                                                                ]}
+                                                            >
+                                                                <Text style={[styles.chipText, { color: p.sub, fontFamily: p.fonts.medium }]}>+ {tag}</Text>
+                                                            </Pressable>
+                                                        ))}
+                                                    </View>
+                                                </View>
+                                            </View>
+                                        </View>
+
+                                        {/* Section 2: Media Management */}
+                                        <View style={[styles.formCard, { borderColor: p.border, backgroundColor: p.card }]}>
+                                            <View style={styles.formCardHeader}>
+                                                <View style={[styles.cardHeaderIcon, { backgroundColor: p.soft }]}>
+                                                    <Ionicons name="image-outline" size={17} color={p.text} />
+                                                </View>
+                                                <View>
+                                                    <Text style={[styles.cardTitle, { color: p.text, fontFamily: p.fonts.semibold }]}>Profile Photo</Text>
+                                                    <Text style={[styles.cardSubtitle, { color: p.sub, fontFamily: p.fonts.regular }]}>Your public profile avatar</Text>
+                                                </View>
+                                            </View>
+
+                                            {/* Avatar Controls Row */}
+                                            <View style={[styles.mediaRow, { borderBottomWidth: 0 }]}>
+                                                <View style={[styles.mediaThumb, { backgroundColor: p.cardHigh, borderColor: p.border }]}>
+                                                    {avatar ? (
+                                                        <Image source={{ uri: avatar.uri }} style={StyleSheet.absoluteFill} />
+                                                    ) : (
+                                                        <Text style={[styles.mediaThumbLetter, { color: p.accent, fontFamily: p.fonts.semibold }]}>{initialLetter}</Text>
+                                                    )}
+                                                </View>
+                                                <View style={styles.mediaDetails}>
+                                                    <Text style={[styles.mediaTitle, { color: p.text, fontFamily: p.fonts.medium }]}>Avatar</Text>
+                                                    <Text style={[styles.mediaSub, { color: p.faint, fontFamily: p.fonts.regular }]}>Square photo, 400×400px recommended</Text>
+                                                </View>
+                                                <View style={styles.mediaActions}>
+                                                    <Pressable
+                                                        onPress={pickAvatar}
+                                                        disabled={picking || saving}
+                                                        style={({ pressed }) => [styles.actionButtonOutline, { borderColor: p.border, backgroundColor: p.soft }, pressed && { opacity: 0.7 }]}
+                                                    >
+                                                        <Ionicons name="cloud-upload-outline" size={14} color={p.text} />
+                                                        <Text style={[styles.actionButtonText, { color: p.text, fontFamily: p.fonts.medium }]}>
+                                                            {avatar ? 'Change' : 'Upload'}
+                                                        </Text>
+                                                    </Pressable>
+                                                    {avatar && (
+                                                        <Pressable
+                                                            onPress={removeAvatar}
+                                                            style={({ pressed }) => [styles.actionIconButton, pressed && { opacity: 0.7 }]}
+                                                        >
+                                                            <Ionicons name="trash-outline" size={15} color={p.danger} />
+                                                        </Pressable>
+                                                    )}
+                                                </View>
+                                            </View>
+                                        </View>
                                     </View>
                                 </View>
-                                <View>
-                                    <Text style={labelStyle}>Bio</Text>
-                                    <TextInput accessibilityLabel="Bio" style={[inputStyle, styles.bio]} value={bio} editable={!saving}
-                                        onChangeText={setBio} placeholder="A few words about you" placeholderTextColor={text.secondary}
-                                        multiline textAlignVertical="top" />
-                                </View>
-                            </View>
-                        </ScrollView>
-                    </KeyboardAvoidingView>
-                )}
-        </SafeAreaView>
+                            </ScrollView>
+                        </KeyboardAvoidingView>
+                    )}
+                </View>
+            </SafeAreaView>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
-    screen: { backgroundColor: background.primary },
-    toolbar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-    back: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-    title: { flex: 1, minWidth: 0, fontFamily: 'Outfit_700Bold', fontSize: 22, letterSpacing: -0.5 },
-    save: { minWidth: 70, minHeight: 44, paddingHorizontal: 14, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: primary.ultra },
-    disabled: { opacity: 0.45 },
-    buttonText: { fontFamily: 'Outfit_600SemiBold', fontSize: 14, flexShrink: 1 },
-    body: { flex: 1 },
-    content: { width: '100%', maxWidth: 580, alignSelf: 'center', padding: 16, paddingBottom: 32 },
-    preview: { borderWidth: 1, borderRadius: 24, padding: 12 },
-    eyebrow: { fontFamily: 'Outfit_600SemiBold', fontSize: 10, letterSpacing: 2, marginBottom: 10, marginLeft: 4 },
-    cover: { aspectRatio: 3.5, minHeight: 82, borderRadius: 17, overflow: 'hidden', alignItems: 'flex-end', justifyContent: 'flex-end', padding: 8 },
-    coverButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 10, borderRadius: 12 },
-    identity: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, marginTop: -10 },
-    avatarButton: { width: 76, height: 76 },
-    avatar: { flex: 1, borderRadius: 23, borderWidth: 3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-    camera: { position: 'absolute', right: -3, bottom: -2, width: 29, height: 29, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-    identityText: { flex: 1, minWidth: 0, paddingTop: 12 },
-    name: { fontFamily: 'Outfit_600SemiBold', fontSize: 20, letterSpacing: -0.4 },
-    initial: { fontFamily: 'Outfit_600SemiBold', fontSize: 29 },
-    subtitle: { fontFamily: 'Outfit_400Regular', fontSize: 14 },
-    form: { gap: 18, paddingTop: 22 },
-    label: { fontFamily: 'Outfit_600SemiBold', fontSize: 15, marginBottom: 7 },
-    input: { minHeight: 50, borderWidth: 1, borderRadius: 15, paddingHorizontal: 14, paddingVertical: 12, fontFamily: 'Outfit_400Regular', fontSize: 16 },
-    usernameField: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 0 },
-    prefix: { fontFamily: 'Outfit_500Medium', fontSize: 16 },
-    usernameInput: { flex: 1, minHeight: 48, paddingVertical: 10, fontFamily: 'Outfit_400Regular', fontSize: 16 },
-    bio: { minHeight: 105 },
-    loading: { marginTop: 40 },
-    saveError: { marginBottom: 12, borderRadius: 12, padding: 12 },
-    loadError: { alignItems: 'center', padding: 24 },
-    retry: { minHeight: 44, justifyContent: 'center' },
+    root: {
+        flex: 1,
+    },
+    safeArea: {
+        flex: 1,
+    },
+    shell: {
+        flex: 1,
+        width: '100%',
+    },
+    toolbar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        zIndex: 10,
+    },
+    toolbarLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        flexShrink: 1,
+    },
+    backButton: {
+        width: 38,
+        height: 38,
+        borderRadius: 12,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    breadcrumbContainer: {
+        flexShrink: 1,
+    },
+    breadcrumb: {
+        fontSize: 14,
+        letterSpacing: -0.2,
+    },
+    toolbarRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    statusBadge: {
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 10,
+    },
+    statusRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    statusDot: {
+        width: 7,
+        height: 7,
+        borderRadius: 4,
+    },
+    statusText: {
+        fontSize: 12,
+    },
+    discardButton: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 10,
+        borderWidth: 1,
+    },
+    discardText: {
+        fontSize: 13,
+    },
+    saveButton: {
+        minHeight: 38,
+        paddingHorizontal: 16,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    saveButtonDisabled: {
+        opacity: 0.55,
+    },
+    saveContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 7,
+    },
+    saveText: {
+        fontSize: 13,
+    },
+    shortcutTag: {
+        paddingHorizontal: 5,
+        paddingVertical: 2,
+        borderRadius: 4,
+        marginLeft: 2,
+    },
+    shortcutText: {
+        fontSize: 10,
+    },
+    centerContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 24,
+    },
+    loadingText: {
+        fontSize: 14,
+        marginTop: 14,
+    },
+    errorCard: {
+        maxWidth: 400,
+        width: '100%',
+        padding: 24,
+        borderRadius: 20,
+        borderWidth: 1,
+        alignItems: 'center',
+        gap: 10,
+    },
+    errorTitle: {
+        fontSize: 17,
+        textAlign: 'center',
+    },
+    errorSubtitle: {
+        fontSize: 13,
+        textAlign: 'center',
+        lineHeight: 18,
+    },
+    retryButton: {
+        marginTop: 8,
+        paddingHorizontal: 18,
+        paddingVertical: 10,
+        borderRadius: 12,
+    },
+    retryText: {
+        fontSize: 14,
+    },
+    scrollContent: {
+        paddingHorizontal: 16,
+        paddingTop: 20,
+        paddingBottom: 48,
+        maxWidth: 760,
+        width: '100%',
+        alignSelf: 'center',
+    },
+    desktopScrollContent: {
+        paddingHorizontal: 28,
+        paddingTop: 28,
+    },
+    introHeader: {
+        marginBottom: 24,
+        maxWidth: 720,
+        width: '100%',
+        alignSelf: 'center',
+    },
+    introEyebrow: {
+        fontSize: 10,
+        letterSpacing: 1.5,
+        marginBottom: 6,
+    },
+    introHeadline: {
+        fontSize: 28,
+        letterSpacing: -0.6,
+        lineHeight: 34,
+    },
+    introSubtitle: {
+        fontSize: 14,
+        lineHeight: 20,
+        marginTop: 6,
+        maxWidth: 620,
+    },
+    alertBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        padding: 12,
+        borderRadius: 14,
+        borderWidth: 1,
+        marginBottom: 20,
+        maxWidth: 720,
+        width: '100%',
+        alignSelf: 'center',
+    },
+    alertText: {
+        flex: 1,
+        fontSize: 13,
+    },
+    formContainer: {
+        width: '100%',
+    },
+    desktopFormContainer: {
+        maxWidth: 720,
+        width: '100%',
+        alignSelf: 'center',
+    },
+    formColumn: {
+        flex: 1,
+        gap: 20,
+    },
+    desktopFormColumn: {
+        minWidth: 0,
+    },
+    formCard: {
+        borderRadius: 22,
+        borderWidth: 1,
+        padding: 20,
+        gap: 20,
+    },
+    formCardHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingBottom: 4,
+    },
+    cardHeaderIcon: {
+        width: 34,
+        height: 34,
+        borderRadius: 11,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    cardTitle: {
+        fontSize: 16,
+        letterSpacing: -0.3,
+    },
+    cardSubtitle: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    fieldGroup: {
+        gap: 7,
+    },
+    fieldHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    fieldLabel: {
+        fontSize: 13,
+        letterSpacing: -0.1,
+    },
+    charCount: {
+        fontSize: 11,
+    },
+    inputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1.5,
+        borderRadius: 14,
+        paddingHorizontal: 14,
+        minHeight: 46,
+        overflow: 'hidden',
+    },
+    textInput: {
+        flex: 1,
+        fontSize: 14,
+        minHeight: 44,
+        paddingVertical: 10,
+    },
+    clearIcon: {
+        padding: 4,
+    },
+    prefixBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        marginRight: 8,
+    },
+    prefixText: {
+        fontSize: 13,
+    },
+    fieldHint: {
+        fontSize: 11,
+        lineHeight: 16,
+        marginTop: 2,
+    },
+    fieldError: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    bioWrapper: {
+        minHeight: 96,
+        alignItems: 'flex-start',
+        paddingVertical: 8,
+    },
+    bioInput: {
+        flex: 1,
+        width: '100%',
+        minHeight: 80,
+        fontSize: 14,
+        lineHeight: 20,
+    },
+    chipsContainer: {
+        marginTop: 10,
+        gap: 6,
+    },
+    chipsTitle: {
+        fontSize: 10,
+        letterSpacing: 1,
+    },
+    chipsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 7,
+    },
+    chipPill: {
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
+        borderWidth: 1,
+    },
+    chipText: {
+        fontSize: 12,
+    },
+    mediaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+    },
+    mediaThumb: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        borderWidth: 1,
+        overflow: 'hidden',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    mediaThumbLetter: {
+        fontSize: 20,
+    },
+    mediaDetails: {
+        flex: 1,
+        minWidth: 0,
+    },
+    mediaTitle: {
+        fontSize: 14,
+    },
+    mediaSub: {
+        fontSize: 11,
+        marginTop: 2,
+    },
+    mediaActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    actionButtonOutline: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 10,
+        borderWidth: 1,
+    },
+    actionButtonText: {
+        fontSize: 12,
+    },
+    actionIconButton: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
 });

@@ -124,7 +124,7 @@ function ThemedAppContent() {
                     <SystemBarsSync />
                     <Stack
                         screenLayout={({ children, route }) => (
-                            <ScreenFrame fullWidth={route.name === '(tabs)' || route.name === 'profile' || route.name === 'editor' || route.name === 'publish' || route.name === 'business' || route.name === 'notifications' || route.name.startsWith('user/')}>
+                            <ScreenFrame fullWidth={route.name === '(tabs)' || route.name === 'profile' || route.name === 'editor' || route.name === 'publish' || route.name === 'business' || route.name === 'notifications' || route.name === 'edit-profile' || route.name.startsWith('user/')}>
                                 {children}
                             </ScreenFrame>
                         )}
@@ -137,10 +137,7 @@ function ThemedAppContent() {
                         <Stack.Screen name="notifications" options={{ headerShown: false }} />
                         <Stack.Screen name="video-player" options={{ headerShown: false }} />
                         <Stack.Screen name="profile" options={{ headerShown: false }} />
-                        <Stack.Screen name="edit-profile" options={{
-                            headerShown: false,
-                            contentStyle: { backgroundColor: lightColors.background.primary },
-                        }} />
+                        <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
                     </Stack>
                 </NotificationsProvider>
             </SafeAreaProvider>

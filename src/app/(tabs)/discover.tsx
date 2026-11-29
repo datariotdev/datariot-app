@@ -2,16 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import {
     ActivityIndicator, FlatList, Image, Keyboard, Platform, Pressable, RefreshControl,
-    StyleSheet, Text, TextInput, View, useWindowDimensions,
+    ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { DebateCard } from '@components/Debate/DebateCard';
+import { DiscoverSpotlight, DiscoverTopicBanners } from '@components/Discovery/DiscoverBanners';
 import { DebateSwitcher } from '@components/Discovery/DebateSwitcher';
 import type { DebateTab } from '@components/Discovery/DebateSwitcher';
 import { UserSearchResults } from '@components/Discovery/UserSearchResults';
 import { SafeAreaView } from '@components/UI/SafeAreaView';
 import { WebDebateCard } from '@components/Web/WebDebateCard';
+import { DiscoverRightPanel } from '@components/Web/DiscoverRightPanel';
 import { usePalette } from '@design-system/palette';
 import { useAuth } from '@lib/supabase/hooks/useAuth';
 import { usePosts } from '@lib/supabase/hooks/usePosts';
@@ -56,6 +57,7 @@ export default function DiscoverScreen() {
     const { width } = useWindowDimensions();
     const desktop = Platform.OS === 'web' && width > 768;
     const wide = desktop && width >= 900;
+    const showCompanion = desktop && width >= 1220;
     const { q } = useLocalSearchParams<{ q?: string }>();
     const routeQuery = typeof q === 'string' ? q : '';
     const isFocused = useIsFocused();
@@ -139,94 +141,14 @@ export default function DiscoverScreen() {
         <View>
             {browsing && (
                 <View style={styles.dashboard}>
-                    <View style={[styles.spotlight, wide && styles.spotlightWide]}>
-                        <View style={[styles.hero, wide && styles.heroWide]}>
-                            <View style={styles.heroTop}>
-                                {featured && <Text style={styles.heroLabel}>Featured debate</Text>}
-                                <Pressable accessibilityRole="button" style={styles.heroBrowse}
-                                    onPress={() => list.current?.scrollToOffset({ offset: debateOffset.current, animated: true })}
-                                >
-                                    <Text style={styles.heroBrowseLabel}>Browse debates</Text>
-                                    <Ionicons name="arrow-down" size={14} color="#BFD9F4" />
-                                </Pressable>
-                            </View>
-                            <Text accessibilityRole="header" aria-level={2} numberOfLines={4}
-                                style={[styles.heroTitle, wide && styles.heroTitleWide]}>
-                                {featured?.content.trim() || 'What are people debating?'}
-                            </Text>
-                            {featured && (
-                                <View style={styles.heroFooter}>
-                                    <View style={styles.heroStats}>
-                                        {featuredScore > 0 && featured.logicStats ? (
-                                            <>
-                                                <View style={styles.heroSide}>
-                                                    <Text style={styles.heroFor}>{featured.logicStats.forScore}</Text>
-                                                    <Text style={styles.heroMeta}>For</Text>
-                                                </View>
-                                                <View style={styles.heroSide}>
-                                                    <Text style={styles.heroAgainst}>{featured.logicStats.againstScore}</Text>
-                                                    <Text style={styles.heroMeta}>Against</Text>
-                                                </View>
-                                            </>
-                                        ) : <Text style={styles.heroMeta}>No votes yet</Text>}
-                                    </View>
-                                    <Pressable accessibilityRole="button"
-                                        onPress={() => router.push({ pathname: '/debate/[id]', params: { id: featured.id } })}
-                                        style={({ pressed }) => [styles.heroAction, pressed && styles.pressed]}>
-                                        <Text style={styles.heroActionLabel}>Open debate</Text>
-                                        <Ionicons name="arrow-forward" size={15} color="#132A43" />
-                                    </Pressable>
-                                </View>
-                            )}
-                        </View>
-
-                        <View style={[styles.focus, wide && styles.focusWide, { backgroundColor: p.card, borderColor: line }]}>
-                            <View style={styles.focusHeader}>
-                                <Ionicons name="pulse-outline" size={21} color={accent} />
-                                <Text accessibilityRole="header" style={[styles.focusTitle, { color: p.text }]}>In focus</Text>
-                            </View>
-                            {focusTopics.map((item, index) => (
-                                <Pressable key={item.title} accessibilityRole="button" onPress={() => selectTopic(item)}
-                                    style={({ pressed }) => [
-                                        styles.focusItem, { borderColor: line }, index > 0 && styles.focusDivider,
-                                        pressed && styles.pressed,
-                                    ]}>
-                                    <View style={[styles.focusIcon, { backgroundColor: iconFill }]}>
-                                        <Ionicons name={item.icon} size={19} color={accent} />
-                                    </View>
-                                    <View style={styles.flex}>
-                                        <Text style={[styles.rowTitle, { color: p.text }]}>{item.title}</Text>
-                                        <Text style={[styles.rowDetail, { color: muted }]}>{item.description}</Text>
-                                    </View>
-                                    <Ionicons name="arrow-forward" size={16} color={accent} />
-                                </Pressable>
-                            ))}
-                        </View>
-                    </View>
+                    <DiscoverSpotlight featured={featured} loading={loadingPosts} focusTopics={focusTopics}
+                        onOpen={id => router.push({ pathname: '/debate/[id]', params: { id } })}
+                        onBrowse={() => list.current?.scrollToOffset({ offset: debateOffset.current, animated: true })}
+                        onSelectTopic={selectTopic} />
 
                     <View style={styles.section}>
                         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: p.text }]}>Explore topics</Text>
-                        <View style={[styles.topics, wide && styles.topicsWide]}>
-                            {topics.map(item => (
-                                <Pressable key={item.title} accessibilityRole="button" onPress={() => selectTopic(item)}
-                                    style={({ pressed }) => [
-                                        styles.topicCard, wide && styles.topicCardWide,
-                                        { backgroundColor: p.isDark ? '#142236' : item.tint, borderColor: line },
-                                        pressed && styles.pressed,
-                                    ]}>
-                                    <View pointerEvents="none" style={styles.topicArtwork}>
-                                        <Ionicons name={item.icon} size={112} color={accent} />
-                                    </View>
-                                    <View style={styles.topicCopy}>
-                                        <Text style={[styles.topicTitle, { color: p.text }]}>{item.title}</Text>
-                                        <Text style={[styles.rowDetail, { color: muted }]}>{item.description}</Text>
-                                    </View>
-                                    <View style={[styles.topicArrow, { backgroundColor: p.card }]}>
-                                        <Ionicons name="arrow-up-outline" size={16} color={accent} style={styles.diagonalArrow} />
-                                    </View>
-                                </Pressable>
-                            ))}
-                        </View>
+                        <DiscoverTopicBanners topics={topics} onSelect={selectTopic} />
                     </View>
 
                     {creators.length > 0 && (
@@ -273,12 +195,12 @@ export default function DiscoverScreen() {
                             <Text style={[styles.rowTitle, { color: accent }]}>All topics</Text>
                         </Pressable>
                     )}
-                    <View style={desktop ? [styles.debateToolbar, { borderColor: line }] : styles.debateToolbarMobile}>
+                    <View style={desktop ? [styles.debateToolbar, { borderColor: line }] : [styles.debateToolbarMobile, { borderTopColor: line }]}>
                         <Text accessibilityRole="header" aria-level={desktop ? 2 : undefined}
                             style={[styles.sectionTitle, desktop && styles.debateTitleDesktop, { color: p.text }]}>
-                            {topic?.title ?? (query ? 'Debate results' : desktop ? 'Debates' : 'Active debates')}
+                            {topic?.title ?? (query ? 'Debate results' : 'Debates')}
                         </Text>
-                        {browsing && <DebateSwitcher activeTab={activeTab} onTabChange={setActiveTab} desktop={desktop} />}
+                        {browsing && <DebateSwitcher activeTab={activeTab} onTabChange={setActiveTab} desktop={true} />}
                     </View>
                 </View>
             )}
@@ -291,62 +213,90 @@ export default function DiscoverScreen() {
 
     return (
         <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-            <View style={[styles.masthead, desktop && styles.mastheadDesktop]}>
-                <Text accessibilityRole="header" aria-level={1}
-                    style={[styles.title, desktop && styles.titleDesktop, { color: p.text }]}>Discover</Text>
-                <View style={[
-                    styles.search, desktop && styles.searchDesktop,
-                    { backgroundColor: p.card, borderColor: searchFocused ? accent : line },
-                ]}>
-                    <Ionicons name="search-outline" size={19} color={accent} />
-                    <TextInput
-                        style={[styles.searchInput, { color: p.text }]}
-                        accessibilityLabel="Search debates or users by username"
-                        placeholder="Search debates or @username"
-                        placeholderTextColor={muted}
-                        value={searchQuery}
-                        onChangeText={changeSearch}
-                        onFocus={() => setSearchFocused(true)}
-                        onBlur={() => setSearchFocused(false)}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        returnKeyType="search"
-                    />
-                    {!!searchQuery && (
-                        <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => changeSearch('')} hitSlop={10}>
-                            <Ionicons name="close-circle-outline" size={20} color={muted} />
-                        </Pressable>
-                    )}
-                </View>
-            </View>
-
-            <FlatList
-                ref={list}
-                data={visiblePosts}
-                keyExtractor={item => item.id}
-                renderItem={({ item }) => desktop ? <WebDebateCard item={item} /> : (
-                    <DebateCard item={item}
-                        onPress={() => router.push({ pathname: '/debate/[id]', params: { id: item.id } })} />
-                )}
-                ListHeaderComponent={listHeader}
-                ListEmptyComponent={!isTagSearch ? (
-                    <View style={[styles.empty, { backgroundColor: p.card, borderColor: line }]}>
-                        {loadingPosts ? <ActivityIndicator color={accent} /> : (
-                            <Text style={[styles.rowDetail, { color: muted }]}>{emptyMessage}</Text>
-                        )}
+            <View style={[styles.pageWrapper, desktop && styles.pageWrapperDesktop]}>
+                <View style={styles.mainColumn}>
+                    <View style={[styles.masthead, desktop && styles.mastheadDesktop]}>
+                        <Text accessibilityRole="header" aria-level={1}
+                            style={[styles.title, desktop && styles.titleDesktop, { color: p.text }]}>Discover</Text>
+                        <View style={[
+                            styles.search, desktop && styles.searchDesktop,
+                            { backgroundColor: p.card, borderColor: searchFocused ? accent : line },
+                        ]}>
+                            <Ionicons name="search-outline" size={19} color={accent} />
+                            <TextInput
+                                testID="discover-search-input"
+                                style={[styles.searchInput, { color: p.text }]}
+                                accessibilityLabel="Search debates or users by username"
+                                placeholder="Search debates or @username"
+                                placeholderTextColor={muted}
+                                value={searchQuery}
+                                onChangeText={changeSearch}
+                                onFocus={() => setSearchFocused(true)}
+                                onBlur={() => setSearchFocused(false)}
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                                returnKeyType="search"
+                            />
+                            {!!searchQuery && (
+                                <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => changeSearch('')} hitSlop={10}>
+                                    <Ionicons name="close-circle-outline" size={20} color={muted} />
+                                </Pressable>
+                            )}
+                        </View>
                     </View>
-                ) : undefined}
-                contentContainerStyle={styles.listContent}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accent} />}
-            />
+
+                    <FlatList
+                        ref={list}
+                        data={visiblePosts}
+                        keyExtractor={item => item.id}
+                        renderItem={({ item }) => <WebDebateCard item={item} />}
+                        ListHeaderComponent={listHeader}
+                        ListEmptyComponent={!isTagSearch ? (
+                            <View style={[styles.empty, { backgroundColor: p.card, borderColor: line }]}>
+                                {loadingPosts ? <ActivityIndicator color={accent} /> : (
+                                    <Text style={[styles.rowDetail, { color: muted }]}>{emptyMessage}</Text>
+                                )}
+                            </View>
+                        ) : undefined}
+                        contentContainerStyle={styles.listContent}
+                        showsVerticalScrollIndicator={false}
+                        keyboardShouldPersistTaps="handled"
+                        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accent} />}
+                    />
+                </View>
+
+                {showCompanion && (
+                    <ScrollView
+                        style={styles.companionSlot}
+                        contentContainerStyle={styles.companionContent}
+                        showsVerticalScrollIndicator={false}
+                    >
+                        <DiscoverRightPanel
+                            activeTopic={topic?.title ?? null}
+                            onSelectTopic={selectTopic}
+                            creators={creators}
+                        />
+                    </ScrollView>
+                )}
+            </View>
         </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
     screen: { flex: 1, minHeight: 0 },
+    pageWrapper: { flex: 1, minHeight: 0 },
+    pageWrapperDesktop: {
+        flexDirection: 'row',
+        maxWidth: 1600,
+        width: '100%',
+        alignSelf: 'center',
+        paddingHorizontal: 24,
+        gap: 28,
+    },
+    mainColumn: { flex: 1, minWidth: 0, minHeight: 0 },
+    companionSlot: { width: 310, flexGrow: 0, flexShrink: 0 },
+    companionContent: { paddingTop: 25, paddingBottom: 40 },
     flex: { flex: 1, minWidth: 0 },
     masthead: { marginHorizontal: 16, paddingTop: 14, paddingBottom: 18, gap: 12 },
     mastheadDesktop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 25, paddingBottom: 20, gap: 24 },
@@ -354,7 +304,7 @@ const styles = StyleSheet.create({
     titleDesktop: { fontSize: 48, lineHeight: 54, letterSpacing: -2.4 },
     search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 15, borderRadius: 15, borderWidth: 1 },
     searchDesktop: { flex: 1, maxWidth: 380 },
-    searchInput: { flex: 1, minWidth: 0, minHeight: 46, padding: 0, fontFamily: 'Inter_400Regular', fontSize: 14 },
+    searchInput: { flex: 1, minWidth: 0, minHeight: 46, padding: 0, fontFamily: 'Inter_400Regular', fontSize: 14, ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}) },
     listContent: { paddingBottom: 104 },
     dashboard: { marginHorizontal: 16, gap: 26 },
     spotlight: { gap: 12 },
@@ -408,7 +358,15 @@ const styles = StyleSheet.create({
     follow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
     debateHeader: { marginHorizontal: 16, paddingTop: 24, paddingBottom: 14, gap: 10 },
     debateHeaderDesktop: { paddingTop: 28, paddingBottom: 12 },
-    debateToolbarMobile: { gap: 10 },
+    debateToolbarMobile: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+        borderTopWidth: 1,
+        paddingTop: 13,
+    },
     debateToolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
         gap: 12, borderTopWidth: 1, paddingTop: 13 },
     debateTitleDesktop: { fontSize: 30, lineHeight: 36, letterSpacing: -0.9 },

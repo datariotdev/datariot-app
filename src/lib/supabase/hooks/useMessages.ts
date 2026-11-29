@@ -69,7 +69,7 @@ export function useMessages(chatId: string, recipientId?: string) {
                 if (id.error || typeof resolvedId !== 'string') throw id.error ?? new Error('Chat unavailable');
                 if (!active) return;
 
-                channel = supabase.channel(`messages:${resolvedId}`)
+                channel = supabase.channel(`messages:${resolvedId}:${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
                     .on('postgres_changes', {
                         event: '*', schema: 'public', table: 'messages', filter: `chat_id=eq.${resolvedId}`,
                     }, (payload: RealtimePostgresChangesPayload<MessageRow>) => {

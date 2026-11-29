@@ -14,13 +14,14 @@ export interface ChatTarget {
     name?: string;
     userId?: string;
     avatarUrl?: string | null;
+    initialMessage?: string;
 }
 
-export function ChatThread({ id, name, userId, avatarUrl, onBack }: ChatTarget & { onBack?: () => void }) {
+export function ChatThread({ id, name, userId, avatarUrl, initialMessage, onBack }: ChatTarget & { onBack?: () => void }) {
     const p = usePalette();
     const ice = p.isDark ? '#253850' : '#E7F0FD';
     const accent = p.isDark ? '#D9E4FF' : '#34577D';
-    const [inputText, setInputText] = useState('');
+    const [inputText, setInputText] = useState(initialMessage ?? '');
     const { chatId, messages, loading, error, retry, sendMessage } = useMessages(id, userId);
     const [sendError, setSendError] = useState('');
     const [sending, setSending] = useState(false);
@@ -126,7 +127,7 @@ export function ChatThread({ id, name, userId, avatarUrl, onBack }: ChatTarget &
                             return (
                                 <View style={[styles.message, mine && styles.outgoing]}>
                                     <View style={[styles.bubble, { backgroundColor: mine ? ice : p.soft }]}>
-                                        {item.media_url && <Feather name="video" size={16} color={accent} />}
+                                        {Boolean(item.media_url) && <Feather name="video" size={16} color={accent} />}
                                         <Text selectable style={[styles.messageText, { color: p.text }]}>
                                             {item.media_url ? item.content || 'Video message' : item.content}
                                         </Text>
@@ -139,7 +140,7 @@ export function ChatThread({ id, name, userId, avatarUrl, onBack }: ChatTarget &
                 )}
 
                 <View style={[styles.composerWrap, { paddingBottom: Math.max(insets.bottom, 14) }]}>
-                    {sendError && <Text accessibilityRole="alert" style={[styles.secondary, { color: p.text }]}>{sendError}</Text>}
+                    {Boolean(sendError) && <Text accessibilityRole="alert" style={[styles.secondary, { color: p.text }]}>{sendError}</Text>}
                     <View style={[styles.composer, { backgroundColor: p.bg, borderColor: p.border }]}>
                         <Pressable accessibilityRole="button" accessibilityLabel="Attach a video" onPress={attachMedia}
                             disabled={!chatId || uploading || sending} style={styles.iconButton}>

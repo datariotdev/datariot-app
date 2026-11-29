@@ -1,16 +1,41 @@
-import React, { useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, Animated, Image as RNImage } from 'react-native';
+import React, { useRef, useCallback, useState, useEffect } from 'react';
+import { View, Text, StyleSheet, Pressable, Animated, Image as RNImage, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from '@components/UI/SafeAreaView';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../components/Theme/ThemeProvider';
+import { useAuth } from '../../lib/supabase/hooks/useAuth';
 
 export default function WelcomeScreen() {
     const router = useRouter();
     const loginScale = useRef(new Animated.Value(1)).current;
     const { theme, mode } = useTheme();
     const isDark = mode === 'dark';
+    const { signInWithGoogle, user } = useAuth();
+    const [googleLoading, setGoogleLoading] = useState(false);
+    const [googleError, setGoogleError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (user) {
+            router.replace('/(tabs)');
+        }
+    }, [user, router]);
+
+    const handleGoogleLogin = async () => {
+        setGoogleLoading(true);
+        setGoogleError(null);
+        try {
+            const { error } = await signInWithGoogle();
+            if (error) {
+                setGoogleError(error.message);
+            }
+        } catch (e: any) {
+            setGoogleError(e?.message || 'Google sign-in failed');
+        } finally {
+            setGoogleLoading(false);
+        }
+    };
 
     const handleLogin = () => {
         router.push('/auth/login-form');
@@ -43,19 +68,19 @@ export default function WelcomeScreen() {
             <SafeAreaView style={styles.safeArea}>
                 <View style={styles.contentContainer}>
                     {/* App Name */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                         <View style={{ marginRight: 12, position: 'relative', width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
                             <RNImage
-                                source={require('../../../assets/logo.png')}
-                                style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: '#07090C' }}
+                                source={isDark ? require('../../../assets/logo.png') : require('../../../assets/logo-dark.png')}
+                                style={{ width: 32, height: 32 }}
                                 resizeMode="contain"
                             />
                         </View>
-                        <Text style={[styles.appName, { color: '#D9E9FA', fontFamily: theme.typography.fontFamilies.brand, letterSpacing: 1.5, fontSize: 28 }]}>Datariot</Text>
+                        <Text style={[styles.appName, { color: isDark ? '#D9E9FA' : theme.colors.text.primary, fontFamily: theme.typography.fontFamilies.brand, letterSpacing: 1.5, fontSize: 28, marginBottom: 0 }]}>Datariot</Text>
                     </View>
 
                     {/* Tagline */}
-                    <Text style={[styles.tagline, { color: theme.colors.text.muted }]}>Discover, Learn, Grow.</Text>
+                    <Text style={[styles.tagline, { color: isDark ? '#8A99AD' : '#475569' }]}>Discover, Learn, Grow.</Text>
 
                     {/* Buttons Section */}
                     <View style={styles.buttonsSection}>
@@ -96,16 +121,30 @@ export default function WelcomeScreen() {
                             style={({ pressed }) => [
                                 styles.googleButton,
                                 { backgroundColor: isDark ? '#FFFFFF' : '#FFFFFF', borderColor: '#B6D6FF' },
-                                pressed && styles.buttonPressed
+                                (pressed || googleLoading) && styles.buttonPressed
                             ]}
-                            onPress={() => {/* TODO: Google Auth */ }}
+                            onPress={handleGoogleLogin}
+                            disabled={googleLoading}
+                            accessibilityRole="button"
+                            accessibilityLabel="Continue with Google"
                         >
                             <View style={styles.googleButtonContent}>
-                                <Text style={styles.googleIcon}>G</Text>
-                                <View style={styles.googleDivider} />
-                                <Text style={styles.googleButtonText}>Continue with Google</Text>
+                                {googleLoading ? (
+                                    <ActivityIndicator size="small" color="#4285F4" />
+                                ) : (
+                                    <>
+                                        <Text style={styles.googleIcon}>G</Text>
+                                        <View style={styles.googleDivider} />
+                                        <Text style={styles.googleButtonText}>Continue with Google</Text>
+                                    </>
+                                )}
                             </View>
                         </Pressable>
+                        {googleError ? (
+                            <Text style={{ color: '#EF4444', fontSize: 13, marginTop: 4, textAlign: 'center' }}>
+                                {googleError}
+                            </Text>
+                        ) : null}
                     </View>
                 </View>
             </SafeAreaView>

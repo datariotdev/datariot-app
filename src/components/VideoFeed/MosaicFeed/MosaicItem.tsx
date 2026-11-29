@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { VideoThumbnail } from '../VideoThumbnail';
 
 // Item width is handled by flex and numColumns in parent
 
@@ -67,18 +68,20 @@ export const MosaicItem = memo(({ video, isActive, isScreenFocused, onPress }: M
     return (
         <Pressable onPress={onPress} style={styles.container}>
             <View style={styles.card}>
-                {/* Video Layer */}
-                {video.thumbnailUrl && !thumbnailFailed ? (
-                    <Image source={{ uri: video.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setThumbnailFailed(true)} />
-                ) : video.videoUrl ? (
+                {/* Video / Thumbnail Layer */}
+                <VideoThumbnail
+                    thumbnailUrl={video.thumbnailUrl}
+                    videoUrl={video.videoUrl}
+                    title={video.title}
+                    style={StyleSheet.absoluteFill}
+                />
+                {isActive && isScreenFocused && video.videoUrl ? (
                     <MosaicVideo
                         videoUrl={video.videoUrl}
                         isActive={isActive}
                         isScreenFocused={isScreenFocused}
                     />
-                ) : (
-                    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#111' }]} />
-                )}
+                ) : null}
 
                 {/* Dark Overlay for better text contrast */}
                 <LinearGradient
@@ -112,7 +115,7 @@ export const MosaicItem = memo(({ video, isActive, isScreenFocused, onPress }: M
                         </View>
 
                         <View style={styles.statsContainer}>
-                            <Ionicons name="heart-outline" size={12} color="#FFFFFF" />
+                            <Text accessible={false} style={[styles.likeIcon, { color: video.isLiked ? '#D9E4FF' : '#FFFFFF' }]}>✦</Text>
                             <Text style={styles.statsText}>{formatNumber(video.likes ?? 0)}</Text>
                         </View>
                     </View>
@@ -204,6 +207,11 @@ const styles = StyleSheet.create({
     statsContainer: {
         flexDirection: 'row',
         alignItems: 'center',
+    },
+    likeIcon: {
+        fontSize: 12,
+        lineHeight: 13,
+        includeFontPadding: false,
     },
     statsText: {
         color: '#FFF',

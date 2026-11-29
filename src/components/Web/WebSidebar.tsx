@@ -1,12 +1,64 @@
 /** @jsxImportSource react */
-import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { AppNavigationIcon, LOGO_ICE_COLOR, type NavigationDestination } from '../Navigation/AppNavigationIcon';
 import { useTheme } from '../Theme/ThemeProvider';
 import { usePalette } from '../../design-system/palette';
 import { useAuth } from '../../lib/supabase/hooks/useAuth';
+import { openDiscordFeedback } from './WebDiscordFloatingButton';
+import { TopicNavigation } from './TopicNavigation';
+
+const SIDEBAR_STYLE_ID = 'datariot-web-sidebar-css';
+const SIDEBAR_CSS = `
+[data-testid="sidebar-create"],
+[data-testid="sidebar-settings"],
+[data-testid="sidebar-theme"],
+[data-testid="sidebar-account"],
+[data-testid="sidebar-signout"] {
+    transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+                border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+                transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+[data-testid="sidebar-create"]:active,
+[data-testid="sidebar-settings"]:active,
+[data-testid="sidebar-theme"]:active,
+[data-testid="sidebar-account"]:active,
+[data-testid="sidebar-signout"]:active {
+    transform: scale(0.96);
+}
+[data-testid="sidebar-create"]:focus-visible,
+[data-testid="sidebar-settings"]:focus-visible,
+[data-testid="sidebar-theme"]:focus-visible,
+[data-testid="sidebar-account"]:focus-visible,
+[data-testid="sidebar-signout"]:focus-visible {
+    outline-offset: 2px;
+}
+[data-testid="sidebar-tooltip"] {
+    width: max-content;
+    white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+    [data-testid="sidebar-create"]:hover,
+    [data-testid="sidebar-settings"]:hover,
+    [data-testid="sidebar-theme"]:hover,
+    [data-testid="sidebar-account"]:hover,
+    [data-testid="sidebar-signout"]:hover {
+        filter: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-testid="sidebar-create"],
+    [data-testid="sidebar-settings"],
+    [data-testid="sidebar-theme"],
+    [data-testid="sidebar-account"],
+    [data-testid="sidebar-signout"] {
+        transition: background-color 120ms ease, border-color 120ms ease !important;
+        transform: none !important;
+    }
+}
+`;
 
 const PRIMARY_NAV = [
     { label: 'Feed', path: '/', icon: 'feed' },
@@ -27,12 +79,68 @@ export function WebSidebar({ compact = false }: { compact?: boolean }) {
     const { user, signOut } = useAuth();
     const { toggleTheme } = useTheme();
     const p = usePalette();
-    const [hoveredPath, setHoveredPath] = useState<Href | null>(null);
+    const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+    const [focusedKey, setFocusedKey] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (Platform.OS !== 'web' || typeof document === 'undefined' || document.getElementById(SIDEBAR_STYLE_ID)) return;
+        const el = document.createElement('style');
+        el.id = SIDEBAR_STYLE_ID;
+        el.textContent = SIDEBAR_CSS;
+        document.head.appendChild(el);
+    }, []);
+
+    const isHighlighted = (key: string) => hoveredKey === key || focusedKey === key;
+    const bindInteraction = (key: string) => ({
+        onHoverIn: () => setHoveredKey(key),
+        onHoverOut: () => setHoveredKey(prev => (prev === key ? null : prev)),
+        onFocus: () => setFocusedKey(key),
+        onBlur: () => setFocusedKey(prev => (prev === key ? null : prev)),
+    });
+
     const iconColor = p.isDark ? LOGO_ICE_COLOR : '#345983';
     const selection = p.isDark ? '#22334B' : '#EAF2FD';
+    const selectionBorder = p.isDark ? '#354F73' : '#C8DCF7';
     const quiet = p.isDark ? '#192230' : '#F3F6FB';
+    const quietHover = p.isDark ? '#212D40' : '#E9F0FA';
+    const accent = p.isDark ? '#BDD1F1' : '#3D5F8A';
+    const tile = p.isDark ? '#253449' : '#E4EEFC';
+    const controlBorder = p.isDark ? 'rgba(217, 228, 255, 0.11)' : 'rgba(7, 8, 12, 0.09)';
+    const controlHoverBorder = p.isDark ? 'rgba(217, 228, 255, 0.2)' : 'rgba(7, 8, 12, 0.16)';
     const username = user?.user_metadata?.username || user?.email?.split('@')[0] || 'Your account';
     const avatar = user?.user_metadata?.avatar_url;
+
+    const createActive = pathname === '/create' || pathname.startsWith('/create/');
+    const settingsActive = pathname === '/settings' || pathname.startsWith('/settings/');
+    const createBg = p.isDark
+        ? (createActive ? '#EBF2FF' : isHighlighted('create') ? '#C5D6F8' : '#D9E4FF')
+        : (createActive ? '#2D4A73' : isHighlighted('create') ? '#253D5E' : '#182940');
+    const createInk = p.isDark ? '#15243B' : '#F7FAFF';
+    const themeLabel = p.isDark ? 'Light mode' : 'Dark mode';
+
+    const renderTooltip = (key: string, label: string) => {
+        if (!isHighlighted(key)) return null;
+        return (
+            <View
+                testID="sidebar-tooltip"
+                pointerEvents="none"
+                style={[
+                    styles.tooltip,
+                    compact ? styles.tooltipCompact : styles.tooltipWide,
+                    {
+                        backgroundColor: p.isDark ? '#E7EFFD' : '#182940',
+                        boxShadow: p.isDark
+                            ? '0 4px 12px rgba(0, 0, 0, 0.35)'
+                            : '0 4px 12px rgba(7, 11, 18, 0.18)',
+                    },
+                ]}
+            >
+                <Text style={[styles.tooltipText, { color: p.isDark ? '#121B2B' : '#F7FAFF' }]}>
+                    {label}
+                </Text>
+            </View>
+        );
+    };
 
     const renderLink = (
         entry: { label: string; path: Href; icon: NavigationDestination },
@@ -44,13 +152,12 @@ export function WebSidebar({ compact = false }: { compact?: boolean }) {
             accessibilityLabel={entry.label}
             aria-current={active ? 'page' : undefined}
             onPress={() => router.push(entry.path)}
-            onHoverIn={() => setHoveredPath(entry.path)}
-            onHoverOut={() => setHoveredPath(null)}
+            {...bindInteraction(entry.label)}
             style={({ pressed }) => [
                 styles.navItem,
                 compact && styles.centered,
                 {
-                    backgroundColor: active ? selection : hoveredPath === entry.path ? quiet : 'transparent',
+                    backgroundColor: active ? selection : isHighlighted(entry.label) ? quiet : 'transparent',
                     opacity: pressed ? 0.72 : 1,
                 },
             ]}
@@ -67,12 +174,12 @@ export function WebSidebar({ compact = false }: { compact?: boolean }) {
             <View role="navigation" accessibilityLabel="Datariot navigation"
                 style={[styles.sidebar, compact && styles.compactSidebar, {
                     borderColor: p.isDark ? '#243247' : '#E7EDF5',
+                    borderRightColor: p.isDark ? '#243247' : '#E7EDF5',
                     backgroundColor: p.isDark ? '#121823' : p.card,
-                    boxShadow: p.isDark ? '0 10px 22px rgba(0, 0, 0, 0.18)' : '0 10px 25px rgba(32, 57, 89, 0.075), 0 2px 5px rgba(32, 57, 89, 0.035)',
                 }]}>
                 <Pressable accessibilityRole="link" accessibilityLabel="Datariot home" onPress={() => router.push('/')}
                     style={[styles.brand, compact && styles.centered]}>
-                    <Image source={require('../../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
+                    <Image source={p.isDark ? require('../../../assets/logo.png') : require('../../../assets/logo-dark.png')} style={styles.logo} resizeMode="contain" />
                     {!compact && <Text style={[styles.wordmark, { color: p.text }]}>Datariot</Text>}
                 </Pressable>
 
@@ -80,49 +187,173 @@ export function WebSidebar({ compact = false }: { compact?: boolean }) {
                     {PRIMARY_NAV.map(entry => renderLink(entry, entry.path === '/'
                         ? pathname === '/' || pathname === '/index'
                         : pathname === entry.path || pathname.startsWith(entry.path + '/')))}
+
                     <View style={styles.groupSpace} />
+                    {!compact && <Text style={[styles.sectionHeader, { color: p.faint }]}>LIBRARY</Text>}
                     {SECONDARY_NAV.map(entry => renderLink(entry))}
+
+                    <View style={styles.groupSpace} />
+                    <TopicNavigation compact={compact} />
+
+                    <View style={styles.groupSpace} />
+                    {!compact && <Text style={[styles.sectionHeader, { color: p.faint }]}>COMMUNITY</Text>}
+                    <Pressable
+                        accessibilityRole="link"
+                        accessibilityLabel="Join Discord"
+                        onPress={openDiscordFeedback}
+                        {...bindInteraction('discord')}
+                        style={({ pressed }) => [
+                            styles.navItem,
+                            compact && styles.centered,
+                            {
+                                backgroundColor: isHighlighted('discord') ? quiet : 'transparent',
+                                opacity: pressed ? 0.72 : 1,
+                            },
+                        ]}
+                    >
+                        <View style={[styles.navIcon, { backgroundColor: tile }]}>
+                            <FontAwesome5 name="discord" size={14} color={accent} />
+                        </View>
+                        {!compact && (
+                            <View style={styles.externalLinkRow}>
+                                <Text style={[styles.label, { color: p.sub }]}>Discord</Text>
+                                <Feather name="arrow-up-right" size={13} color={p.faint} />
+                            </View>
+                        )}
+                    </Pressable>
                 </ScrollView>
 
-                <View style={styles.footer}>
-                    <Pressable accessibilityRole="link" accessibilityLabel="Create clip" onPress={() => router.push('/create')}
-                        style={({ pressed }) => [styles.create, compact && styles.centered, {
-                            backgroundColor: quiet,
-                            opacity: pressed ? 0.75 : 1,
-                        }]}>
-                        <AppNavigationIcon name="create" size={32} />
-                        {!compact && <Text style={[styles.label, { color: p.text }]}>Create clip</Text>}
-                    </Pressable>
-                    <View style={styles.footerSpace} />
-                    {renderLink({ label: 'Settings', path: '/settings', icon: 'settings' })}
-                    <Pressable accessibilityRole="button" accessibilityLabel={p.isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                        onPress={toggleTheme} style={[styles.navItem, compact && styles.centered]}>
-                        <View style={styles.navIcon}>
-                            <AppNavigationIcon name={p.isDark ? 'sun' : 'moon'} size={18} color={p.sub} />
-                        </View>
-                        {!compact && <Text style={[styles.label, { color: p.sub }]}>{p.isDark ? 'Light mode' : 'Dark mode'}</Text>}
-                    </Pressable>
-                    <View style={[styles.account, { backgroundColor: quiet }]}>
-                        <Pressable accessibilityRole="link" accessibilityLabel={user ? 'Your account' : 'Sign in'}
+                <View style={[styles.footer, compact && styles.compactFooter, { borderTopColor: p.border }]}>
+                    <View style={[styles.footerControls, compact && styles.compactFooterControls]}>
+                        <Pressable
+                            testID="sidebar-create"
+                            accessibilityRole="link"
+                            accessibilityLabel="Create clip"
+                            aria-current={createActive ? 'page' : undefined}
+                            onPress={() => router.push('/create')}
+                            {...bindInteraction('create')}
+                            style={({ pressed }) => [
+                                styles.createButton,
+                                compact && styles.compactCreateButton,
+                                isHighlighted('create') && styles.raisedControl,
+                                {
+                                    backgroundColor: createBg,
+                                    opacity: pressed ? 0.84 : 1,
+                                },
+                            ]}
+                        >
+                            <Feather name="plus" size={compact ? 17 : 15} color={createInk} />
+                            {!compact && (
+                                <Text numberOfLines={1} style={[styles.createLabel, { color: createInk }]}>
+                                    Create clip
+                                </Text>
+                            )}
+                            {compact && renderTooltip('create', 'Create clip')}
+                        </Pressable>
+
+                        <Pressable
+                            testID="sidebar-settings"
+                            accessibilityRole="link"
+                            accessibilityLabel="Settings"
+                            aria-current={settingsActive ? 'page' : undefined}
+                            onPress={() => router.push('/settings')}
+                            {...bindInteraction('settings')}
+                            style={({ pressed }) => [
+                                styles.utilityButton,
+                                isHighlighted('settings') && styles.raisedControl,
+                                {
+                                    backgroundColor: settingsActive ? selection : isHighlighted('settings') ? quiet : 'transparent',
+                                    borderColor: settingsActive ? selectionBorder : isHighlighted('settings') ? controlHoverBorder : controlBorder,
+                                    opacity: pressed ? 0.74 : 1,
+                                },
+                            ]}
+                        >
+                            <Feather
+                                name="settings"
+                                size={16}
+                                color={settingsActive ? iconColor : isHighlighted('settings') ? p.text : p.sub}
+                            />
+                            {renderTooltip('settings', 'Settings')}
+                        </Pressable>
+
+                        <Pressable
+                            testID="sidebar-theme"
+                            accessibilityRole="button"
+                            accessibilityLabel={p.isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                            onPress={toggleTheme}
+                            {...bindInteraction('theme')}
+                            style={({ pressed }) => [
+                                styles.utilityButton,
+                                isHighlighted('theme') && styles.raisedControl,
+                                {
+                                    backgroundColor: isHighlighted('theme') ? quiet : 'transparent',
+                                    borderColor: isHighlighted('theme') ? controlHoverBorder : controlBorder,
+                                    opacity: pressed ? 0.74 : 1,
+                                },
+                            ]}
+                        >
+                            <AppNavigationIcon
+                                name={p.isDark ? 'sun' : 'moon'}
+                                size={16}
+                                color={isHighlighted('theme') ? p.text : p.sub}
+                            />
+                            {renderTooltip('theme', themeLabel)}
+                        </Pressable>
+                    </View>
+
+                    <View style={[
+                        styles.account,
+                        compact && styles.compactAccount,
+                        { backgroundColor: quiet, borderColor: p.border },
+                    ]}>
+                        <Pressable
+                            testID="sidebar-account"
+                            accessibilityRole="link"
+                            accessibilityLabel={user ? 'Your account' : 'Sign in'}
                             onPress={() => router.push(user ? '/profile' : '/auth/login')}
-                            style={[styles.accountLink, compact && styles.centered]}>
+                            {...bindInteraction('account')}
+                            style={({ pressed }) => [
+                                styles.accountLink,
+                                compact && styles.compactAccountLink,
+                                isHighlighted('account') && styles.raisedControl,
+                                {
+                                    backgroundColor: isHighlighted('account') ? quietHover : 'transparent',
+                                    opacity: pressed ? 0.78 : 1,
+                                },
+                            ]}
+                        >
                             {avatar ? <Image source={{ uri: avatar }} style={styles.avatar} /> : (
                                 <View style={[styles.avatar, styles.centered, { backgroundColor: selection }]}>
-                                    {user ? <Text style={[styles.label, { color: iconColor }]}>{username.charAt(0).toUpperCase()}</Text>
-                                        : <Feather name="user" size={14} color={iconColor} />}
+                                    {user ? <Text style={[styles.avatarInitial, { color: iconColor }]}>{username.charAt(0).toUpperCase()}</Text>
+                                        : <Feather name="user" size={13} color={iconColor} />}
                                 </View>
                             )}
-                            {!compact && <Text style={[styles.label, styles.accountLabel, { color: p.text }]} numberOfLines={1}>
+                            {!compact && <Text style={[styles.accountText, styles.accountLabel, { color: p.text }]} numberOfLines={1}>
                                 {user ? username : 'Sign in'}
                             </Text>}
+                            {compact && renderTooltip('account', user ? username : 'Sign in')}
                         </Pressable>
                         {user && !compact && (
-                            <Pressable accessibilityRole="button" accessibilityLabel="Sign out" style={styles.signOut}
+                            <Pressable
+                                testID="sidebar-signout"
+                                accessibilityRole="button"
+                                accessibilityLabel="Sign out"
+                                {...bindInteraction('signout')}
+                                style={({ pressed }) => [
+                                    styles.signOut,
+                                    isHighlighted('signout') && styles.raisedControl,
+                                    {
+                                        backgroundColor: isHighlighted('signout') ? quietHover : 'transparent',
+                                        opacity: pressed ? 0.72 : 1,
+                                    },
+                                ]}
                                 onPress={async () => {
                                     await signOut();
                                     router.replace('/auth/login');
-                                }}>
-                                <Feather name="log-out" size={15} color={p.sub} />
+                                }}
+                            >
+                                <Feather name="log-out" size={14} color={isHighlighted('signout') ? p.text : p.sub} />
+                                {renderTooltip('signout', 'Sign out')}
                             </Pressable>
                         )}
                     </View>
@@ -133,26 +364,167 @@ export function WebSidebar({ compact = false }: { compact?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-    rail: { width: 218, flexShrink: 0, paddingLeft: 14, paddingVertical: 14 },
-    compactRail: { width: 76, paddingLeft: 9, paddingVertical: 10 },
-    sidebar: { flex: 1, minHeight: 0, borderWidth: 1, borderRadius: 23, paddingHorizontal: 11, paddingVertical: 11 },
-    compactSidebar: { borderRadius: 19, paddingHorizontal: 7, paddingVertical: 8 },
+    rail: { width: 232, flexShrink: 0 },
+    compactRail: { width: 72, flexShrink: 0 },
+    sidebar: {
+        flex: 1,
+        minHeight: 0,
+        borderWidth: 0,
+        borderRightWidth: 1,
+        borderRadius: 0,
+        paddingHorizontal: 12,
+        paddingTop: 18,
+        paddingBottom: 12,
+    },
+    compactSidebar: {
+        borderRadius: 0,
+        borderWidth: 0,
+        borderRightWidth: 1,
+        paddingHorizontal: 8,
+        paddingTop: 16,
+        paddingBottom: 12,
+    },
     brand: { height: 50, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 6, marginBottom: 12 },
-    logo: { width: 36, height: 36, borderRadius: 11, backgroundColor: '#07090C' },
+    logo: { width: 36, height: 36 },
     wordmark: { fontFamily: 'Outfit_700Bold', fontSize: 24, letterSpacing: -0.75 },
     links: { flex: 1, minHeight: 0 },
-    linkList: { gap: 3 },
-    navItem: { minHeight: 43, borderRadius: 11, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
-    navIcon: { width: 29, height: 29, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+    linkList: { gap: 2, paddingBottom: 6 },
+    sectionHeader: {
+        fontFamily: 'Inter_600SemiBold',
+        fontSize: 10,
+        letterSpacing: 0.9,
+        paddingHorizontal: 10,
+        paddingTop: 8,
+        paddingBottom: 4,
+    },
+    externalLinkRow: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingRight: 4,
+    },
+    navItem: { minHeight: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
+    navIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     centered: { alignItems: 'center', justifyContent: 'center' },
     label: { fontFamily: 'Inter_600SemiBold', fontSize: 13, letterSpacing: -0.1 },
-    groupSpace: { height: 11 },
-    footerSpace: { height: 5 },
-    create: { minHeight: 45, borderRadius: 11, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
-    footer: { paddingTop: 8, gap: 2 },
-    account: { flexDirection: 'row', alignItems: 'center', marginTop: 4, borderRadius: 11, paddingHorizontal: 3 },
-    accountLink: { flex: 1, minWidth: 0, minHeight: 44, gap: 9, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
-    avatar: { width: 30, height: 30, borderRadius: 15 },
+    groupSpace: { height: 8 },
+    footer: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        paddingTop: 10,
+        gap: 6,
+        zIndex: 40,
+    },
+    compactFooter: {
+        alignItems: 'center',
+    },
+    raisedControl: {
+        zIndex: 50,
+    },
+    tooltip: {
+        position: 'absolute',
+        zIndex: 60,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 7,
+    },
+    tooltipWide: {
+        bottom: '100%',
+        right: 0,
+        marginBottom: 6,
+    },
+    tooltipCompact: {
+        left: '100%',
+        marginLeft: 10,
+        top: 6,
+    },
+    tooltipText: {
+        fontFamily: 'Inter_500Medium',
+        fontSize: 11,
+        lineHeight: 15,
+    },
+    footerControls: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    compactFooterControls: {
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 5,
+    },
+    createButton: {
+        flex: 1,
+        minWidth: 0,
+        height: 36,
+        borderRadius: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingHorizontal: 10,
+    },
+    compactCreateButton: {
+        flex: 0,
+        width: 38,
+        height: 38,
+        paddingHorizontal: 0,
+    },
+    createLabel: {
+        fontFamily: 'Inter_600SemiBold',
+        fontSize: 12.5,
+        letterSpacing: -0.15,
+    },
+    utilityButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+    },
+    account: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: 10,
+        borderWidth: 1,
+        padding: 3,
+        gap: 2,
+    },
+    compactAccount: {
+        width: 38,
+        height: 38,
+        padding: 0,
+        justifyContent: 'center',
+    },
+    accountLink: {
+        flex: 1,
+        minWidth: 0,
+        minHeight: 34,
+        gap: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 5,
+        borderRadius: 7,
+    },
+    compactAccountLink: {
+        flex: 0,
+        width: 36,
+        height: 36,
+        minHeight: 36,
+        paddingHorizontal: 0,
+        justifyContent: 'center',
+    },
+    avatar: { width: 26, height: 26, borderRadius: 13 },
+    avatarInitial: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
+    accountText: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, letterSpacing: -0.1 },
     accountLabel: { flexShrink: 1 },
-    signOut: { height: 40, width: 36, alignItems: 'center', justifyContent: 'center' },
+    signOut: {
+        height: 30,
+        width: 30,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
 });

@@ -124,7 +124,7 @@ export default function AIScreen() {
   };
   const composer = (
     <Animated.View style={[styles.composer, { backgroundColor: surface, borderColor: inputFocused ? ICE : border, shadowOpacity: inputFocused ? 0.14 : 0.06, marginHorizontal: isWelcome ? 0 : 18 }, composerMotion]}>
-      <TextInput ref={input} accessibilityLabel="Message Orvelis" onFocus={() => setInputFocused(true)} onBlur={() => setInputFocused(false)} multiline value={draft} onChangeText={setDraft} placeholder="What made you curious?" placeholderTextColor={muted}
+      <TextInput ref={input} testID="orvelis-composer-input" accessibilityLabel="Message Orvelis" onFocus={() => setInputFocused(true)} onBlur={() => setInputFocused(false)} multiline value={draft} onChangeText={setDraft} placeholder="What made you curious?" placeholderTextColor={muted}
         style={[styles.input, { color: ink }]} textAlignVertical="top" />
       <View style={styles.composerActions}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Deep Think" accessibilityHint="Ask Orvelis to examine reasoning and trade-offs more carefully" accessibilityState={{ selected: deepThink }} onPress={() => setDeepThink(v => !v)} style={[styles.deepThink, { backgroundColor: deepThink ? (dark ? '#263B55' : '#E7F0FC') : (dark ? '#262B33' : '#F4F6F9') }]}>
@@ -143,7 +143,7 @@ export default function AIScreen() {
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={styles.header}>
           <View style={styles.brand}>
-            <OrvelisMark size={29} color={ink} coreColor={ICE} />
+            <OrvelisMark size={29} color={ink} coreColor={ICE} thinking={loading} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[styles.brandName, { color: ink }]}>orvelis</Text>
               <Text numberOfLines={1} style={[styles.brandCaption, { color: muted }]}>Ideas, with a little more context.</Text>
@@ -197,7 +197,7 @@ export default function AIScreen() {
                   <Text selectable style={{ color: ink, fontSize: 14, lineHeight: 22 }}>{item.content}</Text>
                 </View>
               )}
-              ListFooterComponent={loading ? <View accessibilityRole="progressbar" accessibilityLabel="Orvelis is thinking" style={styles.thinking}><ActivityIndicator size="small" color={ICE} /><Text style={{ color: muted, fontSize: 12 }}>{deepThink ? 'Looking a little deeper…' : 'Thinking it through…'}</Text></View> : undefined}
+              ListFooterComponent={loading ? <View accessibilityRole="progressbar" accessibilityLabel="Orvelis is thinking" style={styles.thinking}><OrvelisMark size={18} thinking color={ICE} /><Text style={{ color: muted, fontSize: 12 }}>{deepThink ? 'Looking a little deeper…' : 'Thinking it through…'}</Text></View> : undefined}
             />
           )}
 
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   chatList: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
   message: { marginBottom: 6 },
   composer: { shadowColor: ICE, shadowOffset: { width: 0, height: 6 }, shadowRadius: 20, borderWidth: 1, borderRadius: 23, marginHorizontal: 14, paddingHorizontal: 16, paddingTop: 13, paddingBottom: 11, minHeight: 113 },
-  input: { minHeight: 42, maxHeight: 130, fontSize: 15, padding: 0 },
+  input: { minHeight: 42, maxHeight: 130, fontSize: 15, padding: 0, ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}) },
   composerActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
   deepThink: { height: 32, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   send: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' }

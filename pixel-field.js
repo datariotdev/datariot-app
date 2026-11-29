@@ -17,7 +17,7 @@
    it moves with the page on the compositor.
    ========================================================================= */
 (() => {
-    const sections = ['hero','manifesto','features','ai-core','global','faq'];
+    const sections = ['manifesto'];
     sections.forEach((sectionId) => {
     const section = document.getElementById(sectionId);
     const field = section && section.querySelector('.px-field');

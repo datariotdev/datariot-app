@@ -56,7 +56,7 @@ export function AppNavigationIcon({
                 />
             );
         case 'ai':
-            return <OrvelisMark size={size} color={ink} coreColor={mode === 'dark' ? '#A5CBF7' : '#487BAE'} />;
+            return <OrvelisMark size={size} color={ink} coreColor={mode === 'dark' ? '#809CC6' : '#A5BCDF'} />;
         case 'inbox':
             return (
                 <Ionicons

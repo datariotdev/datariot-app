@@ -48,7 +48,7 @@ function PublicProfileScreen({ id, currentUserId }: { id: string; currentUserId?
     const { width: windowWidth } = useWindowDimensions();
     const compact = windowWidth <= 768;
     const contentWidth = compact ? windowWidth : Math.min(windowWidth - 64, 1080);
-    const columns = contentWidth >= 960 ? 4 : 3;
+    const columns = contentWidth >= 1000 ? 5 : contentWidth >= 780 ? 4 : 3;
     const gap = compact ? 3 : 14;
     const gridPadding = compact ? 16 : 0;
     const itemWidth = Math.max(0, (contentWidth - gridPadding * 2 - gap * (columns - 1)) / columns);

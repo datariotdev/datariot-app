@@ -183,7 +183,7 @@ const TabLayout = () => {
                         tabBarIcon: ({ focused }) => (
                             <OrvelisMark
                                 color={focused ? activeTabColor : inactiveTabColor}
-                                coreColor={isDark ? '#A5CBF7' : '#487BAE'}
+                                coreColor={isDark ? '#809CC6' : '#A5BCDF'}
                                 pressProgress={orvelisPress}
                             />
                         ),

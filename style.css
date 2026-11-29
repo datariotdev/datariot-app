@@ -12006,21 +12006,27 @@ html.gfx-lite .hw__caret {
    ============================================================ */
 
 .navx-trigger {
-    position: fixed;
-    top: 21px;
-    right: 22px;
-    z-index: 30000;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 12px;
+    position: static;
+    z-index: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 36px;
+    padding: 0 14px 0 12px;
+    border: 1px solid rgba(17,24,39,.14);
+    border-radius: 100px;
     background: transparent;
     color: #111827;
     cursor: pointer;
-    transition: background .2s ease;
+    transition: background .2s ease, border-color .2s ease;
+    flex: none;
+    font: 600 11px/1 'Manrope', sans-serif;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+}
+[data-theme="dark"] .navx-trigger {
+    color: #DAE6F7;
+    border-color: rgba(218,230,247,.18);
 }
 
 .navx-trigger:focus-visible {
@@ -12030,38 +12036,37 @@ html.gfx-lite .hw__caret {
 
 .navx-trigger__bars {
     position: relative;
-    width: 20px;
-    height: 16px;
+    width: 16px;
+    height: 12px;
+    flex: none;
 }
 
 .navx-trigger__bars i {
     position: absolute;
     right: 0;
-    height: 2px;
-    width: 20px;
+    height: 1.5px;
+    width: 16px;
     border-radius: 2px;
     background: currentColor;
-    transition: transform .25s ease, width .25s ease;
+    transition: transform .28s cubic-bezier(.4,0,.2,1), width .28s cubic-bezier(.4,0,.2,1), opacity .2s ease;
 }
 
-.navx-trigger__bars i:first-child { top: 4px; }
-.navx-trigger__bars i:last-child { top: 10px; width: 13px; }
+.navx-trigger__bars i:first-child { top: 2px; }
+.navx-trigger__bars i:last-child { top: 8px; width: 10px; }
 
-.navx-trigger.is-active .navx-trigger__bars i:first-child { transform: translateY(3px) rotate(45deg); }
-.navx-trigger.is-active .navx-trigger__bars i:last-child { width: 20px; transform: translateY(-3px) rotate(-45deg); }
+.navx-trigger.is-active .navx-trigger__bars i:first-child { transform: translateY(3px) rotate(45deg); width: 16px; }
+.navx-trigger.is-active .navx-trigger__bars i:last-child { width: 16px; transform: translateY(-3px) rotate(-45deg); }
 
-[data-theme="dark"] .navx-trigger { color: #DAE6F7; }
-
-.navx-trigger:active { background: rgb(17 24 39 / .09); }
-[data-theme="dark"] .navx-trigger:active { background: rgb(218 230 247 / .12); }
+.navx-trigger:active { background: rgb(17 24 39 / .07); }
+[data-theme="dark"] .navx-trigger:active { background: rgb(218 230 247 / .10); }
 
 @media (hover: hover) {
-    .navx-trigger:hover { background: rgb(17 24 39 / .07); }
-    [data-theme="dark"] .navx-trigger:hover { background: rgb(218 230 247 / .09); }
+    .navx-trigger:hover { background: rgb(17 24 39 / .05); border-color: rgba(17,24,39,.26); }
+    [data-theme="dark"] .navx-trigger:hover { background: rgb(218 230 247 / .07); border-color: rgba(218,230,247,.32); }
 }
 
 @media (max-width: 660px) {
-    .navx-trigger { top: 16px; right: 16px; }
+    .navx-trigger { gap: 7px; padding: 0 12px 0 10px; height: 34px; }
 }
 
 /* --- overlay shell --- */
@@ -12613,13 +12618,13 @@ html.navx-open {
 
 /* === FIXED BRAND MARK — unframed logo and wordmark === */
 .brandmark {
-    position: fixed;
-    top: 21px;
-    left: 24px;
-    z-index: 30000;
+    position: static;
+    top: auto;
+    left: auto;
+    z-index: auto;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     height: 44px;
     padding: 0;
     border: 0;
@@ -12635,28 +12640,51 @@ html.navx-open {
 .brandmark__logo {
     display: block;
     flex: none;
-    width: 36px;
-    height: 36px;
+    width: 30px;
+    height: 30px;
     object-fit: contain;
     filter: invert(1);
     mix-blend-mode: multiply;
+    border-radius: 7px;
 }
 
 .brandmark__word {
-    font: 700 21px/1 'Manrope', sans-serif;
-    letter-spacing: -.035em;
+    font: 700 20px/1 'Manrope', sans-serif;
+    letter-spacing: -.04em;
     text-transform: none;
+}
+
+.brandmark__badge {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 100px;
+    background: rgba(17,24,39,.08);
+    font: 600 9px/1 'Manrope', sans-serif;
+    letter-spacing: .08em;
+    color: #111827;
+    opacity: .65;
+    margin-left: 1px;
+    align-self: center;
 }
 
 [data-theme="dark"] .brandmark { color: #DAE6F7; }
 [data-theme="dark"] .brandmark__logo { filter: none; mix-blend-mode: screen; }
+[data-theme="dark"] .brandmark__badge { background: rgba(218,230,247,.12); color: #DAE6F7; }
 
 html.navx-open .brandmark { opacity: 0; pointer-events: none; }
 
+.navx-trigger__label {
+    font: inherit;
+    pointer-events: none;
+}
+.navx-trigger.is-active .navx-trigger__label { opacity: 0; width: 0; overflow: hidden; padding: 0; }
+
 @media (max-width: 660px) {
-    .brandmark { top: 16px; left: 16px; }
-    .brandmark__logo { width: 32px; height: 32px; }
-    .brandmark__word { font-size: 19px; }
+    .brandmark__logo { width: 26px; height: 26px; }
+    .brandmark__word { font-size: 18px; }
+    .brandmark__badge { display: none; }
 }
 
 /* ==========================================================================

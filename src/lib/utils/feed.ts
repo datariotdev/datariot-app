@@ -1,3 +1,11 @@
+const DATARIOT_STORAGE_HOST = (() => {
+    try {
+        return new URL(process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://uycrtobdewnscwazshcu.supabase.co').hostname.toLowerCase();
+    } catch {
+        return 'uycrtobdewnscwazshcu.supabase.co';
+    }
+})();
+
 /** Only remote HTTPS media from database records may be opened by a player. */
 export function remoteMediaUrl(value: unknown): string | undefined {
     if (typeof value !== 'string' || value.length > 8192) return undefined;
@@ -10,6 +18,15 @@ export function remoteMediaUrl(value: unknown): string | undefined {
     }
 }
 
+/** Only videos stored in Datariot's own storage bucket are playable; external sources are excluded. */
+export function isDatariotVideoUrl(value: unknown): boolean {
+    const href = remoteMediaUrl(value);
+    if (!href) return false;
+    const url = new URL(href);
+    return url.hostname.toLowerCase() === DATARIOT_STORAGE_HOST
+        && url.pathname.startsWith('/storage/v1/object/public/videos/');
+}
+
 /** PostgREST's OR expression is a filter language, so never interpolate raw input. */
 export function feedSearchTerm(value: string): string {
     return value.normalize('NFKC').replace(/[^\p{L}\p{N}\s#-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -18,9 +35,7 @@ export function feedSearchTerm(value: string): string {
 export function playableFeedRecord(record: { url?: unknown; s3_url?: unknown; user_id?: unknown }): boolean {
     const url = remoteMediaUrl(record.url || record.s3_url);
     if (!url || typeof record.user_id !== 'string' || !record.user_id || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(record.user_id)) return false;
-    const hostname = new URL(url).hostname;
-    // These hosts contain retired/demo uploads, not the current platform storage.
-    return !['clipto-videos.s3.eu-north-1.amazonaws.com', 'commondatastorage.googleapis.com', 'cloudfront-id.cloudfront.net'].includes(hostname)
+    return isDatariotVideoUrl(url)
         && !/BigBuckBunny|ElephantsDream|\/sample\/|big-buck-bunny|placeholder|имя-бакета/i.test(`${record.url || record.s3_url} ${url}`);
 }
 

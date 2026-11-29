@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from '@components/UI/SafeAreaView';
 import { useAuth } from '@lib/supabase/hooks/useAuth';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AntDesign } from '@expo/vector-icons';
+import { AntDesign, Feather } from '@expo/vector-icons';
 import { useTheme } from '../../components/Theme/ThemeProvider';
 
 export default function LoginFormScreen() {
@@ -12,14 +12,16 @@ export default function LoginFormScreen() {
     const router = useRouter();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const { theme, mode } = useTheme();
     const isDark = mode === 'dark';
 
     const handleLogin = async () => {
-        if (!email || !password) {
-            setError('Please fill in all fields');
+        const cleanEmail = (email || '').trim();
+        if (!cleanEmail || !password) {
+            setError('Пожалуйста, заполните все поля');
             return;
         }
 
@@ -27,15 +29,21 @@ export default function LoginFormScreen() {
         setError('');
 
         try {
-            const result = await signIn(email, password);
+            const result = await signIn(cleanEmail, password);
 
             if (result.error) {
-                setError(result.error.message);
+                if (result.error.message.includes('Invalid login credentials')) {
+                    setError('Неверный email или пароль. Пожалуйста, проверьте введённые данные.');
+                } else if (result.error.message.includes('Email not confirmed')) {
+                    setError('Email ещё не подтверждён. Пожалуйста, перейдите по ссылке из письма на вашей почте.');
+                } else {
+                    setError(result.error.message);
+                }
             } else {
                 router.replace('/(tabs)');
             }
         } catch {
-            setError('An error occurred');
+            setError('Произошла ошибка при входе. Попробуйте еще раз.');
         } finally {
             setLoading(false);
         }
@@ -49,7 +57,7 @@ export default function LoginFormScreen() {
             >
                 {/* Back Button */}
                 <Pressable onPress={() => router.back()} style={styles.backButton}>
-                    <Text style={[styles.backButtonText, { color: '#D9E4FF' }]}>← Back</Text>
+                    <Text style={[styles.backButtonText, { color: isDark ? '#D9E4FF' : '#182131' }]}>← Back</Text>
                 </Pressable>
 
                 <View style={styles.content}>
@@ -61,29 +69,38 @@ export default function LoginFormScreen() {
                     <View style={styles.form}>
                         <TextInput
                             style={[styles.input, {
-                                backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
+                                backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
                                 color: theme.colors.text.primary,
-                                borderColor: isDark ? 'rgba(217, 228, 255, 0.2)' : 'rgba(0,0,0,0.08)',
+                                borderColor: isDark ? 'rgba(217, 228, 255, 0.2)' : '#DCE3F0',
                             }]}
                             placeholder="Email"
-                            placeholderTextColor={theme.colors.text.muted}
+                            placeholderTextColor={isDark ? theme.colors.text.muted : '#8A95A5'}
                             value={email}
                             onChangeText={setEmail}
                             autoCapitalize="none"
                             keyboardType="email-address"
                         />
-                        <TextInput
-                            style={[styles.input, {
-                                backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
-                                color: theme.colors.text.primary,
-                                borderColor: isDark ? 'rgba(217, 228, 255, 0.2)' : 'rgba(0,0,0,0.08)',
-                            }]}
-                            placeholder="Password"
-                            placeholderTextColor={theme.colors.text.muted}
-                            value={password}
-                            onChangeText={setPassword}
-                            secureTextEntry
-                        />
+                        <View style={{ position: 'relative', justifyContent: 'center' }}>
+                            <TextInput
+                                style={[styles.input, {
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                                    color: theme.colors.text.primary,
+                                    borderColor: isDark ? 'rgba(217, 228, 255, 0.2)' : '#DCE3F0',
+                                    paddingRight: 45,
+                                }]}
+                                placeholder="Password"
+                                placeholderTextColor={isDark ? theme.colors.text.muted : '#8A95A5'}
+                                value={password}
+                                onChangeText={(t) => { setPassword(t); setError(''); }}
+                                secureTextEntry={!showPassword}
+                            />
+                            <Pressable
+                                onPress={() => setShowPassword(!showPassword)}
+                                style={{ position: 'absolute', right: 14, padding: 6 }}
+                            >
+                                <Feather name={showPassword ? 'eye-off' : 'eye'} size={18} color="#8A95A5" />
+                            </Pressable>
+                        </View>
 
                         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -108,13 +125,17 @@ export default function LoginFormScreen() {
                         <Pressable
                             style={({ pressed }) => [
                                 styles.googleButton,
-                                { backgroundColor: isDark ? '#FFFFFF' : '#F1F5F9' },
+                                {
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                                    borderColor: isDark ? 'rgba(217, 228, 255, 0.2)' : '#E1E7F1',
+                                    borderWidth: 1,
+                                },
                                 pressed && styles.buttonPressed
                             ]}
                             onPress={() => {/* TODO: Google Auth */ }}
                         >
-                            <AntDesign name="google" size={20} color="#D9E4FF" style={styles.googleIcon} />
-                            <Text style={styles.googleButtonText}>Continue with Google</Text>
+                            <AntDesign name="google" size={20} color="#4285F4" style={styles.googleIcon} />
+                            <Text style={[styles.googleButtonText, { color: isDark ? '#FFFFFF' : '#000000' }]}>Continue with Google</Text>
                         </Pressable>
                     </View>
                 </View>

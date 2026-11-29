@@ -1,17 +1,18 @@
 /** @jsxImportSource react */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useIsFocused, useRouter } from 'expo-router';
 import { ChatThread, type ChatTarget } from '../../components/Chat/ChatThread';
+import { InboxWelcome } from '../../components/Chat/InboxWelcome';
 import { Avatar } from '../../components/UI/Avatar';
 import { ChatItem } from '../../components/UI/ChatItem';
 import { usePalette } from '../../design-system/palette';
 import { useAuth } from '../../lib/supabase/hooks/useAuth';
 import { useChats } from '../../lib/supabase/hooks/useChats';
 import { useUserSearch } from '../../lib/supabase/hooks/useUserSearch';
-import { normalizeUsernameQuery, type SearchProfile } from '../../lib/supabase/searchUsers';
+import { normalizeUsernameQuery } from '../../lib/supabase/searchUsers';
 
 export default function InboxScreen() {
     const router = useRouter();
@@ -30,6 +31,7 @@ export default function InboxScreen() {
     const composing = Boolean(userId && userId === composingFor);
     const [filter, setFilter] = useState('');
     const [recipient, setRecipient] = useState('');
+    const [composeDraft, setComposeDraft] = useState('');
     const selected = selection?.ownerId === userId ? selection : null;
     const { users: foundUsers, loading: searchLoading, error: searchError, retry } = useUserSearch(
         composing ? recipient : '', userId,
@@ -39,18 +41,30 @@ export default function InboxScreen() {
     const closeCompose = () => {
         setComposingFor(undefined);
         setRecipient('');
+        setComposeDraft('');
+    };
+
+    const startCompose = (draft = '') => {
+        if (!userId) {
+            router.push('/auth/login');
+            return;
+        }
+        setRecipient('');
+        setComposeDraft(draft);
+        setComposingFor(userId);
     };
 
     const openConversation = (target: ChatTarget) => {
         if (!userId) return;
+        const initialMessage = composing ? composeDraft : undefined;
         closeCompose();
         if (wide) {
-            setSelection({ ...target, ownerId: userId });
+            setSelection({ ...target, initialMessage, ownerId: userId });
             return;
         }
         router.push({
             pathname: '/chat/[id]',
-            params: { id: target.id, name: target.name, userId: target.userId },
+            params: { id: target.id, name: target.name, userId: target.userId, initialMessage },
         });
     };
 
@@ -65,18 +79,44 @@ export default function InboxScreen() {
     const signedIn = Boolean(userId);
     const hasChats = chats.length > 0;
     const showSearch = composing || hasChats;
-    const emptyHeading = signedIn ? hasChats ? 'Select a conversation' : 'No conversations yet' : 'Sign in to see your messages';
-    const emptyHint = signedIn ? hasChats ? 'Pick a chat from the list.' : 'Use New message to find someone by username.' : null;
+    const emptyHeading = 'Keep the conversation going';
+    const emptyHint = 'Pick a chat, or say hello to someone new.';
 
-    const emptyThread = (
+    const emptyThread = !hasChats ? (
+        <InboxWelcome signedIn={signedIn} onCompose={startCompose} onDiscover={() => router.push('/discover')} />
+    ) : (
         <View style={styles.empty}>
             <View style={[styles.emptyIcon, { backgroundColor: ice }]}>
                 <Feather name="message-circle" size={25} color={accent} />
             </View>
             <Text accessibilityRole="header" aria-level={2} style={[styles.emptyTitle, { color: p.text }]}>{emptyHeading}</Text>
             {emptyHint && <Text style={[styles.hint, { color: p.sub }]}>{emptyHint}</Text>}
+            <Pressable accessibilityRole="button" onPress={() => startCompose()}
+                style={({ pressed }) => [styles.action, { backgroundColor: ice, marginTop: 12, opacity: pressed ? 0.7 : 1 }]}>
+                <Feather name="edit-3" size={17} color={accent} />
+                <Text style={[styles.actionText, { color: accent }]}>New message</Text>
+            </Pressable>
         </View>
     );
+
+    // Give first-time users the whole canvas; show the chat list when it has a purpose.
+    if (!loading && !authLoading && !hasChats && !composing && !showThread) {
+        return (
+            <SafeAreaView style={[styles.page, { backgroundColor: p.card }]} edges={['top']}>
+                <View style={[styles.controls, wide && styles.welcomeControls]}>
+                    <View style={styles.titleRow}>
+                        <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: p.text }]}>Messages</Text>
+                        <Pressable accessibilityRole="button" accessibilityLabel={signedIn ? 'New message' : 'Sign in'}
+                            onPress={() => startCompose()} style={({ pressed }) => [styles.action, { backgroundColor: ice, opacity: pressed ? 0.65 : 1 }]}>
+                            <Feather name="edit-3" size={17} color={accent} />
+                            <Text style={[styles.actionText, { color: accent }]}>{signedIn ? 'New message' : 'Sign in'}</Text>
+                        </Pressable>
+                    </View>
+                </View>
+                {emptyThread}
+            </SafeAreaView>
+        );
+    }
 
     return (
         <SafeAreaView style={[styles.page, wide && styles.widePage, { backgroundColor: p.bg }]} edges={['top']}>
@@ -88,7 +128,7 @@ export default function InboxScreen() {
                         </Text>
                         {!authLoading && (
                             <Pressable accessibilityRole="button" accessibilityLabel={composing ? 'Close new message' : signedIn ? 'New message' : 'Sign in'}
-                                onPress={() => composing ? closeCompose() : signedIn ? setComposingFor(userId) : router.push('/auth/login')}
+                                onPress={() => composing ? closeCompose() : startCompose()}
                                 style={({ pressed }) => [styles.action, { backgroundColor: ice, opacity: pressed ? 0.65 : 1 }]}>
                                 <Feather name={composing ? 'x' : signedIn ? 'edit-3' : 'log-in'} size={17} color={accent} />
                                 {!composing && <Text style={[styles.actionText, { color: accent }]}>{signedIn ? 'New message' : 'Sign in'}</Text>}
@@ -104,6 +144,13 @@ export default function InboxScreen() {
                                 autoFocus={composing} autoCapitalize="none" autoCorrect={false}
                                 value={composing ? recipient : filter}
                                 onChangeText={composing ? setRecipient : setFilter} />
+                        </View>
+                    )}
+                    {composing && Boolean(composeDraft) && (
+                        <View style={[styles.draftPreview, { backgroundColor: ice }]}>
+                            <Text style={[styles.hint, { color: accent }]}>Choose who to send this to:</Text>
+                            <Text style={[styles.personName, { color: p.text }]}>{composeDraft}</Text>
+                            <Text style={[styles.draftHint, { color: p.sub }]}>You can edit it before sending.</Text>
                         </View>
                     )}
                 </View>
@@ -125,7 +172,7 @@ export default function InboxScreen() {
                             </Text>
                         ) : (
                             <Text accessibilityLiveRegion="polite" style={[styles.status, styles.hint, { color: p.sub }]}>
-                                Type a username to search.
+                                Find a friend by @username, then say hello.
                             </Text>
                         )}
                         renderItem={({ item }) => {
@@ -172,8 +219,11 @@ export default function InboxScreen() {
 const styles = StyleSheet.create({
     page: { flex: 1, minHeight: 0 },
     widePage: { flexDirection: 'row', paddingHorizontal: 26, paddingVertical: 22 },
-    listPane: { flex: 1, minWidth: 0, minHeight: 0 },
-    wideList: { width: 344, flex: 0, borderRightWidth: StyleSheet.hairlineWidth },
+    listPane: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, minHeight: 0 },
+    wideList: { width: 320, flexBasis: 320, flexGrow: 0, flexShrink: 0, borderRightWidth: StyleSheet.hairlineWidth },
+    welcomeControls: { paddingHorizontal: 32, paddingTop: 26 },
+    draftPreview: { borderRadius: 12, padding: 13, gap: 6 },
+    draftHint: { fontFamily: 'Inter_400Regular', fontSize: 11, lineHeight: 17 },
     controls: { gap: 15, paddingHorizontal: 17, paddingTop: 17, paddingBottom: 12 },
     titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     title: { flexShrink: 1, fontFamily: 'Outfit_600SemiBold', fontSize: 31, letterSpacing: -0.95 },

@@ -28,6 +28,7 @@ import { useAuth } from '../../lib/supabase/hooks/useAuth';
 import { useTheme } from '../Theme/ThemeProvider';
 import { supabase } from '../../lib/supabase/client';
 import { BlurView } from 'expo-blur';
+import { VideoThumbnail } from '../VideoFeed/VideoThumbnail';
 import { LinearGradient } from 'expo-linear-gradient';
 
 interface SideMenuProps {
@@ -75,7 +76,7 @@ const MENU_ITEMS: MenuItemConfig[] = [
 
 const SOCIAL_LINKS = [
     { id: 'twitter', icon: 'twitter', url: 'https://twitter.com/datariot_xyz' },
-    { id: 'discord', icon: 'discord', url: 'https://discord.gg/KvBpEVrk2' },
+    { id: 'discord', icon: 'discord', url: 'https://discord.gg/W2aCyTU4R' },
     { id: 'instagram', icon: 'instagram', url: 'https://instagram.com/datariot.xyz' },
 ];
 
@@ -411,18 +412,12 @@ export function SideMenu({ isOpen, onClose }: SideMenuProps) {
                                                 pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
                                             ]}
                                         >
-                                            {video.thumbnailUrl ? (
-                                                <RNImage
-                                                    source={{ uri: video.thumbnailUrl }}
-                                                    style={StyleSheet.absoluteFill}
-                                                    resizeMode="cover"
-                                                />
-                                            ) : (
-                                                <LinearGradient
-                                                    colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.03)']}
-                                                    style={StyleSheet.absoluteFill}
-                                                />
-                                            )}
+                                            <VideoThumbnail
+                                                thumbnailUrl={video.thumbnailUrl}
+                                                videoUrl={video.url}
+                                                title={video.title}
+                                                style={StyleSheet.absoluteFill}
+                                            />
                                             <LinearGradient
                                                 colors={['transparent', 'rgba(0,0,0,0.85)']}
                                                 locations={[0.3, 1]}
@@ -567,11 +562,6 @@ const styles = StyleSheet.create({
     logoBadge: {
         width: 24,
         height: 24,
-        borderRadius: 8,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.25)',
-        backgroundColor: '#07090C',
         alignItems: 'center',
         justifyContent: 'center',
     },
