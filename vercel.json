@@ -1,4 +1,5 @@
 {
+    "buildCommand": "npm run test:insights && npm run build:web",
     "cleanUrls": false,
     "rewrites": [
         {
