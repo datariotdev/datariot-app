@@ -7826,6 +7826,93 @@
                     #ai-core .orv-live__card { animation: none !important; }
                 }
 
+                /* timeline moments on the clip's progress bar */
+                #ai-core .orv-live__bar { overflow: visible; }
+                #ai-core .orv-live__bar i { border-radius: 3px; }
+                #ai-core .orv-live__bar em {
+                    position: absolute;
+                    left: var(--t);
+                    top: 50%;
+                    width: 11px;
+                    height: 11px;
+                    margin: -5.5px 0 0 -5.5px;
+                    border-radius: 50%;
+                    background: var(--c);
+                    box-shadow: 0 0 0 3px rgba(0, 0, 0, .45), 0 0 12px var(--c);
+                    transform: scale(0);
+                    transition: transform .4s cubic-bezier(.2, 1.6, .4, 1);
+                }
+                #ai-core .orv-live__bar em[data-m="claim"]   { --c: #CFE0FF; }
+                #ai-core .orv-live__bar em[data-m="missing"] { --c: #F5B862; }
+                #ai-core .orv-live__bar em[data-m="context"] { --c: #6FA8F0; }
+                #ai-core .orv-live__bar em.is-on { transform: scale(1); }
+
+                /* Ask: follow-up questions about the exact second */
+                #ai-core .orv-live__ask {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 8px;
+                    margin-top: -4px;
+                    opacity: 0;
+                    transform: translateY(8px);
+                    pointer-events: none;
+                    transition: opacity .4s ease, transform .4s ease;
+                }
+                #ai-core .orv-live.can-ask .orv-live__ask { opacity: 1; transform: none; pointer-events: auto; }
+                #ai-core .orv-live__ask > span {
+                    width: 100%;
+                    font: 600 10.5px/1 'JetBrains Mono', ui-monospace, monospace;
+                    letter-spacing: .14em;
+                    text-transform: uppercase;
+                    color: rgba(207, 224, 255, .6);
+                }
+                #ai-core .orv-live__ask button {
+                    position: relative;
+                    height: 36px;
+                    padding: 0 14px;
+                    font: 600 13.5px/1 'Manrope', sans-serif;
+                    color: #EEF3FC;
+                    background: rgba(141, 180, 230, .08);
+                    border: 1px solid rgba(141, 180, 230, .3);
+                    border-radius: 999px;
+                    cursor: pointer;
+                    overflow: hidden;
+                    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .15s ease;
+                }
+                #ai-core .orv-live__ask button:hover { background: rgba(141, 180, 230, .16); }
+                #ai-core .orv-live__ask button:active { transform: scale(.97); }
+                #ai-core .orv-live__ask button.is-active { color: #08111F; background: #CFE0FF; border-color: #CFE0FF; box-shadow: 0 0 24px rgba(141, 180, 230, .55); }
+                #ai-core .orv-live__ask button.is-tap::after {
+                    content: "";
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    width: 30px;
+                    height: 30px;
+                    margin: -15px 0 0 -15px;
+                    border-radius: 50%;
+                    background: rgba(91, 155, 234, .55);
+                    animation: orv-live-tap .7s ease-out forwards;
+                }
+                @keyframes orv-live-tap { from { transform: scale(.2); opacity: 1; } to { transform: scale(7); opacity: 0; } }
+
+                #ai-core .orv-live__answer p { white-space: pre-line; }
+                #ai-core .orv-live.is-asking .orv-live__glyph svg { animation: orvelis-mark-spin 1s linear infinite; }
+
+                #ai-core > .section__container > .orv__actions,
+                #ai-core .orv__shell > .orv__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+
+                @media (min-width: 981px) {
+                    #ai-core .orv-live__video { aspect-ratio: auto; flex: 1 1 auto; min-height: 320px; }
+                    #ai-core .orv-live__transcript { flex: 0 0 auto; }
+                    #ai-core .orv-live { margin-bottom: 40px; }
+                }
+
+                @media (max-width: 980px) {
+                    #ai-core .orv-live__ask button { height: 34px; font-size: 13px; padding: 0 12px; }
+                }
+
                 /* ---------- phones: steps fold into an accordion above the phone */
                 @media (max-width: 980px) {
                     #ai-core .orv__grid { gap: 20px; }
@@ -7889,7 +7976,7 @@
                             <span class="orv-live__framebox" aria-hidden="true"><i></i><i></i><i></i><i></i><b>Frame 0:14 · active fountain</b></span>
                             <span class="orv-live__creator">@maya.geo</span>
                             <span class="orv-live__time" id="orvLiveTime">0:00 / 0:31</span>
-                            <span class="orv-live__bar" aria-hidden="true"><i id="orvLiveBar"></i></span>
+                            <span class="orv-live__bar" aria-hidden="true"><i id="orvLiveBar"></i><em data-m="claim" style="--t: 29%;"></em><em data-m="missing" style="--t: 45%;"></em><em data-m="context" style="--t: 61%;"></em></span>
                         </div>
                         <div class="orv-live__transcript">
                             <span class="orv-live__label">
@@ -7948,8 +8035,15 @@
                         </ul>
 
                         <div class="orv-live__answer">
-                            <b>Orvelis answer</b>
+                            <b id="orvLiveAnswerLabel">Orvelis answer</b>
                             <p id="orvLiveAnswer" data-text="The 4 cm rise is real, but on its own it isn't a forecast. Check the time window, earthquakes and SO₂ before calling it an eruption warning."></p>
+                        </div>
+
+                        <div class="orv-live__ask" id="orvLiveAsk">
+                            <span>Ask about 0:18</span>
+                            <button type="button" data-a="Not from this clip alone. The official call is the USGS alert level for Kīlauea, updated daily. Start there, not with the 4 cm.">Is it dangerous right now?</button>
+                            <button type="button" data-a="Uplift that keeps going, plus a swarm of shallow earthquakes, plus a jump in SO₂ gas. One signal on its own is not enough.">What would confirm an eruption?</button>
+                            <button type="button" data-a="01 Hook · “4 cm sounds scary. Here's what it actually means.”&#10;02 Proof · Uplift can be magma, water or gas. Quakes and SO₂ tell them apart.&#10;03 Close · Check the HVO alert level before you share.">Outline a 30s reply</button>
                         </div>
                     </div>
                 </div>
@@ -7963,6 +8057,9 @@
                         var timeEl = document.getElementById('orvLiveTime');
                         var bar = document.getElementById('orvLiveBar');
                         var answer = document.getElementById('orvLiveAnswer');
+                        var answerLabel = document.getElementById('orvLiveAnswerLabel');
+                        var askBox = document.getElementById('orvLiveAsk');
+                        var askBtns = askBox ? [].slice.call(askBox.querySelectorAll('button')) : [];
                         var video = root.querySelector('video');
                         var sources = [].slice.call(root.querySelectorAll('.orv-live__sources li'));
                         var STATUS = ['Listening to audio & reading frames…', 'Separating claims from what is missing…', 'Checking sources…', 'Answer ready'];
@@ -8002,7 +8099,31 @@
                             if (timeEl) timeEl.textContent = fmt(sec) + ' / 0:31';
                             if (bar) bar.style.transform = 'scaleX(' + (sec / 31) + ')';
                         }
+                        function type(el, full, delay, speed) {
+                            el.textContent = '';
+                            for (var c = 1; c <= full.length; c++) {
+                                (function (c) { at(delay + c * speed, function () { el.textContent = full.slice(0, c); }); })(c);
+                            }
+                            return delay + full.length * speed;
+                        }
+                        function ask(i, auto) {
+                            var btn = askBtns[i];
+                            if (!btn || !answer) return 0;
+                            askBtns.forEach(function (b) { b.classList.remove('is-active', 'is-tap'); });
+                            btn.classList.add('is-active');
+                            if (auto) btn.classList.add('is-tap');
+                            root.classList.add('is-asking');
+                            setStage(3);
+                            if (status) status.textContent = 'Thinking about 0:18…';
+                            if (answerLabel) answerLabel.textContent = 'You asked · ' + btn.textContent;
+                            answer.textContent = '';
+                            var d = type(answer, btn.getAttribute('data-a'), 700, reduce ? 0 : 22);
+                            at(d, function () { if (status) status.textContent = 'Answer ready'; root.classList.remove('is-asking'); });
+                            return d;
+                        }
                         function fly(phrase, card) {
+                            var mark = root.querySelector('[data-m="' + phrase.getAttribute('data-tag') + '"]');
+                            if (mark) mark.classList.add('is-on');
                             card.classList.add('is-in');
                             if (reduce || !phrase.animate) return;
                             var a = phrase.getBoundingClientRect(), b = card.getBoundingClientRect();
@@ -8033,7 +8154,10 @@
                             [].slice.call(root.querySelectorAll('.is-caught, .is-in, .is-pop, .is-done, .is-checking')).forEach(function (el) {
                                 el.classList.remove('is-caught', 'is-in', 'is-pop', 'is-done', 'is-checking');
                             });
-                            root.classList.remove('is-frame');
+                            root.classList.remove('is-frame', 'can-ask', 'is-asking');
+                            [].slice.call(root.querySelectorAll('[data-m]')).forEach(function (m) { m.classList.remove('is-on'); });
+                            askBtns.forEach(function (b) { b.classList.remove('is-active', 'is-tap'); });
+                            if (answerLabel) answerLabel.textContent = 'Orvelis answer';
                             if (answer) answer.textContent = '';
                         }
                         function showAll() {
@@ -8042,7 +8166,8 @@
                             [].slice.call(root.querySelectorAll('.orv-live__phrase')).forEach(function (p) { p.classList.add('is-caught'); });
                             [].slice.call(root.querySelectorAll('.orv-live__card')).forEach(function (c) { c.classList.add('is-in'); });
                             sources.forEach(function (s) { s.classList.add('is-done'); });
-                            root.classList.add('is-frame');
+                            root.classList.add('is-frame', 'can-ask');
+                            [].slice.call(root.querySelectorAll('[data-m]')).forEach(function (m) { m.classList.add('is-on'); });
                             if (answer) answer.textContent = answer.getAttribute('data-text');
                         }
                         function run() {
@@ -8073,15 +8198,24 @@
                             });
                             t += sources.length * 650 + 500;
                             at(t, function () { setStage(3); });
-                            var full = answer ? answer.getAttribute('data-text') : '';
-                            for (var c = 1; c <= full.length; c++) {
-                                (function (c) { at(t + c * 26, function () { answer.textContent = full.slice(0, c); }); })(c);
-                            }
-                            t += full.length * 26 + 6000;
-                            at(t, function () { if (inView) run(); else { running = false; } });
+                            t = type(answer, answer.getAttribute('data-text'), t, 24);
+                            at(t + 600, function () { root.classList.add('can-ask'); });
+                            // show the Ask feature: Orvelis taps the first question itself
+                            at(t + 2600, function () {
+                                var d = ask(0, true);
+                                at(d + 6500, function () { if (inView) run(); else { running = false; } });
+                            });
                         }
                         var replay = document.getElementById('orvLiveReplay');
                         if (replay) replay.addEventListener('click', run);
+                        askBtns.forEach(function (b, i) {
+                            b.addEventListener('click', function () {
+                                clear();
+                                running = true;
+                                root.classList.add('can-ask');
+                                ask(i, false);
+                            });
+                        });
 
                         if ('IntersectionObserver' in window) {
                             new IntersectionObserver(function (entries) {
@@ -8094,351 +8228,23 @@
                         } else { run(); }
                     })();
                 </script>
-                <div class="orv__grid">
-                    <!-- Left: Clear 4-Step Product Instruction -->
-                    <div class="orv__copy">
-
-                        <p class="orv__lede">
-                            Built directly into every public clip on Datariot. <strong>Follow the four steps</strong> to
-                            see how Orvelis turns a sixty-second video into clear facts, missing context, and a
-                            structured reply.
-                        </p>
-
-                        <div class="orv__walk-bar">
-                            <span class="orv__walk-label" id="orvWalkStatus">Interactive Guide · Step 1 of 4</span>
-                            <div class="orv__walk-btns">
-                                <button class="orv__ctrl" id="orvWalkPlayPause" type="button" aria-pressed="false">
-                                    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                                        <rect x="3" y="2.5" width="3.5" height="11" rx="1" />
-                                        <rect x="9.5" y="2.5" width="3.5" height="11" rx="1" />
-                                    </svg>
-                                    <span>Pause</span>
-                                </button>
-                                <button class="orv__ctrl" id="orvWalkReplay" type="button">
-                                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                                        aria-hidden="true">
-                                        <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.8" />
-                                        <path d="M2.5 2.5v3.3h3.3" />
-                                    </svg>
-                                    <span>Replay</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <ol class="orv__steps" role="tablist" aria-label="How to use Orvelis AI">
-                            <li class="orv__step-item" role="presentation">
-                                <button class="orv__step" type="button" role="tab" aria-selected="true"
-                                    aria-controls="orvGuideDevice" data-orv-step="0">
-                                    <span class="orv__step-num">1</span>
-                                    <span class="orv__step-body">
-                                        <strong>Open Orvelis on any public clip</strong>
-                                        <span>Tap the Orvelis mark beside the video controls (or “Unpack this clip” in
-                                            the feed) to pause at the exact second.</span>
-                                    </span>
-                                    <span class="orv__step-time">0:18</span>
-                                    <span class="orv__step-progress" aria-hidden="true"><i
-                                            class="orv__step-fill"></i></span>
-                                </button>
-                            </li>
-                            <li class="orv__step-item" role="presentation">
-                                <button class="orv__step" type="button" role="tab" aria-selected="false"
-                                    aria-controls="orvGuideDevice" data-orv-step="1">
-                                    <span class="orv__step-num">2</span>
-                                    <span class="orv__step-body">
-                                        <strong>Scan audio &amp; frames into a timeline</strong>
-                                        <span>Orvelis reads both visuals and speech to build a summary, key terms, and
-                                            timestamped moments synced to playback.</span>
-                                    </span>
-                                    <span class="orv__step-time">Summary</span>
-                                    <span class="orv__step-progress" aria-hidden="true"><i
-                                            class="orv__step-fill"></i></span>
-                                </button>
-                            </li>
-                            <li class="orv__step-item" role="presentation">
-                                <button class="orv__step" type="button" role="tab" aria-selected="false"
-                                    aria-controls="orvGuideDevice" data-orv-step="2">
-                                    <span class="orv__step-num">3</span>
-                                    <span class="orv__step-body">
-                                        <strong>Separate claims from missing context</strong>
-                                        <span>Switch to Claims to compare what the clip actually shows against what it
-                                            leaves out, then run Check sources.</span>
-                                    </span>
-                                    <span class="orv__step-time">Claims</span>
-                                    <span class="orv__step-progress" aria-hidden="true"><i
-                                            class="orv__step-fill"></i></span>
-                                </button>
-                            </li>
-                            <li class="orv__step-item" role="presentation">
-                                <button class="orv__step" type="button" role="tab" aria-selected="false"
-                                    aria-controls="orvGuideDevice" data-orv-step="3">
-                                    <span class="orv__step-num">4</span>
-                                    <span class="orv__step-body">
-                                        <strong>Ask at that second &amp; outline a 30s reply</strong>
-                                        <span>Open Ask to test trade-offs with Deep Think, or build a three-beat outline
-                                            before recording your own video reply.</span>
-                                    </span>
-                                    <span class="orv__step-time">Ask</span>
-                                    <span class="orv__step-progress" aria-hidden="true"><i
-                                            class="orv__step-fill"></i></span>
-                                </button>
-                            </li>
-                        </ol>
-
-                        <div class="orv__actions">
-                            <a class="orv__cta" href="https://datariot.xyz/ai" target="_blank"
-                                rel="noopener noreferrer">
-                                Open Orvelis in Datariot
-                                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                    stroke-width="1.7" aria-hidden="true">
-                                    <path d="m4 12 8-8M6 4h6v6" />
-                                </svg>
-                            </a>
-                            <a class="orv__link" href="https://docs.datariot.xyz/#orvelis" target="_blank"
-                                rel="noopener noreferrer">
-                                Read full guide in Docs
-                                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                    stroke-width="1.5" aria-hidden="true">
-                                    <path d="m4 12 8-8M6 4h6v6" />
-                                </svg>
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Right: Clean Datariot App Preview -->
-                    <div class="orv__stage" id="orvStage">
-                        <div class="orv__halo" aria-hidden="true">
-                            <span class="orv__halo-ring"></span>
-                            <span class="orv__halo-ring"></span>
-                            <span class="orv__halo-ring"></span>
-                            <svg class="orv__halo-glyph" viewBox="0 0 128 128" fill="none">
-                                <g transform="rotate(38 64 64)" stroke-linecap="round">
-                                    <path class="orv__halo-a" d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837" />
-                                    <path class="orv__halo-b" d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163" />
-                                </g>
-                            </svg>
-                        </div>
-                        <div class="orv__rig" id="orvRig">
-                            <div class="orv__device" id="orvGuideDevice">
-                                <div class="orv__screen">
-                                    <!-- Real Kīlauea Volcano Footage Frame -->
-                                    <div class="orv__clip-media" aria-hidden="true">
-                                        <img src="assets/orvelis-volcano.webp" alt="" width="720" height="400"
-                                            loading="lazy" decoding="async">
-                                    </div>
-                                    <div class="orv__clip-scrim" aria-hidden="true"></div>
-
-                                    <header class="orv__app-top">
-                                        <div class="orv__app-tabs" aria-hidden="true">
-                                            <span>ARENA</span>
-                                            <b>FEED</b>
-                                            <span>CIRCLE</span>
-                                        </div>
-                                        <span class="orv__clip-timer" id="orvClipTimer">0:18 / 0:42</span>
-                                    </header>
-
-                                    <div class="orv__clip-hud">
-                                        <div>
-                                            <div class="orv__creator">
-                                                <span class="orv__creator-dot" aria-hidden="true">M</span>
-                                                <span>@maya.geo</span>
-                                            </div>
-                                            <p class="orv__clip-title">The ground around a volcano is rising. Is an
-                                                eruption next?</p>
-                                            <div class="orv__clip-track" aria-hidden="true"><i
-                                                    id="orvClipTrackFill"></i></div>
-                                        </div>
-
-                                        <div class="orv__player-rail">
-                                            <span class="orv__rail-icon" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                                    stroke-width="1.8">
-                                                    <path
-                                                        d="M12 2.5c.8 5.2 3.3 7.7 8.5 8.5-5.2.8-7.7 3.3-8.5 8.5-.8-5.2-3.3-7.7-8.5-8.5 5.2-.8 7.7-3.3 8.5-8.5Z" />
-                                                </svg>
-                                            </span>
-                                            <span class="orv__rail-icon" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                                    stroke-width="1.8">
-                                                    <path
-                                                        d="M12 3.5c4.8 0 8.5 3.2 8.5 7.2s-3.7 7.2-8.5 7.2c-1 0-1.9-.1-2.8-.4L5 19.6l1.1-3.5c-1.6-1.3-2.6-3.2-2.6-5.4 0-4 3.7-7.2 8.5-7.2Z" />
-                                                </svg>
-                                            </span>
-                                            <button class="orv__orvelis-btn" id="orvPlayerTrigger" type="button"
-                                                aria-label="Open Orvelis analysis sheet">
-                                                <svg viewBox="0 0 128 128" fill="none" aria-hidden="true">
-                                                    <g transform="rotate(38 64 64)" stroke-width="13"
-                                                        stroke-linecap="round">
-                                                        <path stroke="#EEF3FC"
-                                                            d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837" />
-                                                        <path stroke="#8DB4E6"
-                                                            d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163" />
-                                                    </g>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <!-- Real DeepDiveModal Orvelis Sheet -->
-                                    <article class="orv__sheet" id="orvSheet"
-                                        aria-label="Orvelis clip analysis preview">
-                                        <div class="orv__sheet-grip" aria-hidden="true"></div>
-                                        <header class="orv__sheet-head">
-                                            <svg class="orv__sheet-mark" id="orvSheetMark" viewBox="0 0 128 128"
-                                                fill="none" aria-hidden="true">
-                                                <g transform="rotate(38 64 64)">
-                                                    <g class="orv-motion" stroke-width="13" stroke-linecap="round">
-                                                        <path class="orv-ink"
-                                                            d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837" />
-                                                        <path class="orv-ice"
-                                                            d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163" />
-                                                    </g>
-                                                </g>
-                                            </svg>
-                                            <div class="orv__sheet-meta">
-                                                <b>Orvelis</b>
-                                                <span id="orvSheetSub">Volcano ground uplift · 0:18</span>
-                                            </div>
-                                            <button class="orv__sheet-close" id="orvSheetClose" type="button"
-                                                aria-label="Close Orvelis sheet">
-                                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                                    stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                                                    <path d="M4 4l8 8M12 4l-8 8" />
-                                                </svg>
-                                            </button>
-                                        </header>
-
-                                        <nav class="orv__sheet-tabs" role="tablist" aria-label="Orvelis analysis tabs"
-                                            style="--tab-i: 0;">
-                                            <span class="orv__sheet-tab-bg" aria-hidden="true"></span>
-                                            <button class="orv__sheet-tab" type="button" role="tab" aria-selected="true"
-                                                data-orv-sheet-tab="0">Summary</button>
-                                            <button class="orv__sheet-tab" type="button" role="tab"
-                                                aria-selected="false" data-orv-sheet-tab="1">Claims</button>
-                                            <button class="orv__sheet-tab" type="button" role="tab"
-                                                aria-selected="false" data-orv-sheet-tab="2">Ask</button>
-                                        </nav>
-
-                                        <div class="orv__sheet-body">
-                                            <!-- Pane 0: Summary + Synced Timeline -->
-                                            <section class="orv__pane" id="orvPaneSummary" data-orv-pane="0">
-                                                <div class="orv__scan-status" id="orvScanStatus" hidden>
-                                                    <span>Listening to audio &amp; reading frames…</span>
-                                                </div>
-                                                <div class="orv__scan-bar" id="orvScanBar" hidden></div>
-
-                                                <div class="orv__stagger" style="transition-delay: 0ms;">
-                                                    <span class="orv__kicker">Summary</span>
-                                                    <p class="orv__summary-copy">Ground swelling around a volcano can
-                                                        show magma moving below, yet satellites cannot tell magma from
-                                                        water pressure on their own.</p>
-                                                </div>
-
-                                                <div class="orv__takeaway orv__stagger" style="transition-delay: 55ms;">
-                                                    <span class="orv__kicker">Key takeaway</span>
-                                                    Check the time window plus seismic &amp; SO₂ gas signals before
-                                                    calling it an eruption warning.
-                                                </div>
-
-                                                <ul class="orv__timeline orv__stagger" style="transition-delay: 110ms;"
-                                                    aria-label="Timestamped moments">
-                                                    <li><button class="orv__moment-btn" type="button"
-                                                            aria-pressed="false"
-                                                            data-orv-seek="0"><b>0:06</b><span>Concept · Radar passes
-                                                                spot mm uplift</span></button></li>
-                                                    <li><button class="orv__moment-btn" type="button"
-                                                            aria-pressed="true" data-orv-seek="1"><b>0:18</b><span>Claim
-                                                                · 4 cm rise near north flank</span></button></li>
-                                                    <li><button class="orv__moment-btn" type="button"
-                                                            aria-pressed="false"
-                                                            data-orv-seek="2"><b>0:29</b><span>Context · Overnight vs.
-                                                                one-year rate</span></button></li>
-                                                </ul>
-                                            </section>
-
-                                            <!-- Pane 1: Claims & Grounded Sources -->
-                                            <section class="orv__pane" id="orvPaneClaims" data-orv-pane="1" hidden>
-                                                <span class="orv__verdict">
-                                                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                                        stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-                                                        <circle cx="8" cy="8" r="6.2" />
-                                                        <path d="M8 5v3.4M8 10.8h.01" />
-                                                    </svg>
-                                                    Needs external context
-                                                </span>
-
-                                                <div class="orv__claim-row">
-                                                    <span class="orv__kicker">Main claim</span>
-                                                    <p>Rising ground near the crater means magma is pushing upward
-                                                        toward an eruption.</p>
-                                                </div>
-
-                                                <div class="orv__claim-row">
-                                                    <span class="orv__kicker">Evidence in clip</span>
-                                                    <p>Time-lapse radar interferogram showing 4 cm of uplift on the
-                                                        north flank.</p>
-                                                </div>
-
-                                                <div class="orv__claim-row">
-                                                    <span class="orv__kicker">Missing context</span>
-                                                    <p>4 cm overnight differs from 4 cm over a year; earthquake swarms
-                                                        &amp; SO₂ gas levels are omitted.</p>
-                                                </div>
-
-                                                <div class="orv__source-links">
-                                                    <span class="orv__kicker">Check sources</span>
-                                                    <a class="orv__source-link" href="https://www.usgs.gov/programs/VHP"
-                                                        target="_blank" rel="noopener noreferrer">
-                                                        <span>USGS Volcano Deformation</span>
-                                                        <span class="orv__source-host">usgs.gov
-                                                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                                                stroke-width="1.7" aria-hidden="true">
-                                                                <path d="m4 12 8-8M6 4h6v6" />
-                                                            </svg>
-                                                        </span>
-                                                    </a>
-                                                    <a class="orv__source-link" href="https://volcano.si.edu/"
-                                                        target="_blank" rel="noopener noreferrer">
-                                                        <span>Smithsonian Volcanism Program</span>
-                                                        <span class="orv__source-host">volcano.si.edu
-                                                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                                                stroke-width="1.7" aria-hidden="true">
-                                                                <path d="m4 12 8-8M6 4h6v6" />
-                                                            </svg>
-                                                        </span>
-                                                    </a>
-                                                </div>
-                                            </section>
-
-                                            <!-- Pane 2: Ask + Deep Think + 30s Reply Outline -->
-                                            <section class="orv__pane" id="orvPaneAsk" data-orv-pane="2" hidden>
-                                                <p class="orv__chat-user" id="orvAskPrompt">Does 4 cm of uplift mean an
-                                                    eruption is next?</p>
-
-                                                <div class="orv__deep-row">
-                                                    <span class="orv__kicker" style="margin:0;">Orvelis · 0:18</span>
-                                                    <button class="orv__deep-btn" id="orvDeepToggle" type="button"
-                                                        aria-pressed="false">Deep Think: Off</button>
-                                                </div>
-
-                                                <p class="orv__summary-copy" id="orvAskAnswer">Uplift shows pressure
-                                                    changing underground, not whether magma will breach the surface.
-                                                    Compare uplift speed with gas and quake monitoring.</p>
-
-                                                <ul class="orv__reply-list" aria-label="30-second video reply outline">
-                                                    <li><b>01 Hook</b><span>Uplift alone isn’t an alarm bell.</span>
-                                                    </li>
-                                                    <li><b>02 Proof</b><span>Compare speed against seismic &amp; SO₂
-                                                            data.</span></li>
-                                                    <li><b>03 Close</b><span>Always ask for the time window
-                                                            first.</span></li>
-                                                </ul>
-                                            </section>
-                                        </div>
-                                    </article>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="orv__actions">
+                    <a class="orv__cta" href="https://datariot.xyz/ai" target="_blank"
+                        rel="noopener noreferrer">
+                        Open Orvelis in Datariot
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                            stroke-width="1.7" aria-hidden="true">
+                            <path d="m4 12 8-8M6 4h6v6" />
+                        </svg>
+                    </a>
+                    <a class="orv__link" href="https://docs.datariot.xyz/#orvelis" target="_blank"
+                        rel="noopener noreferrer">
+                        Read full guide in Docs
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                            stroke-width="1.5" aria-hidden="true">
+                            <path d="m4 12 8-8M6 4h6v6" />
+                        </svg>
+                    </a>
                 </div>
             </div>
 
