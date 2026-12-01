@@ -7173,6 +7173,268 @@
                 }
             </style>
 
+            <style id="orvelis-guide-v2">
+                /* Orvelis, louder. The phone sits inside a giant slowly turning
+                   Orvelis mark with radar rings pulsing out of it; on the clip
+                   itself Orvelis "sees": tracking boxes lock onto the lava and
+                   the plume, and a scan beam sweeps the frame on step 2. The
+                   active step gets a lit edge. On phones the steps fold into an
+                   accordion above the phone so the demo is on screen. */
+
+                /* ---------- title: light running through "A second look." */
+                #ai-core .orv__title span {
+                    background: linear-gradient(100deg, #6F9FE0 0%, #9CC2F2 30%, #EAF2FF 45%, #9CC2F2 60%, #6F9FE0 100%);
+                    background-size: 250% 100%;
+                    -webkit-background-clip: text;
+                    background-clip: text;
+                    color: transparent;
+                    animation: orv2-sheen 6s ease-in-out infinite;
+                }
+
+                html[data-theme="light"] #ai-core .orv__title span {
+                    background-image: linear-gradient(100deg, #1D3B63 0%, #3E6CA8 35%, #8DB4E6 48%, #3E6CA8 62%, #1D3B63 100%);
+                }
+
+                @keyframes orv2-sheen {
+                    0%, 20% { background-position: 100% 0; }
+                    60%, 100% { background-position: 0% 0; }
+                }
+
+                /* ---------- active step: lit edge + glow */
+                #ai-core .orv__step { border: 1px solid transparent; }
+
+                #ai-core .orv__step[aria-selected="true"] {
+                    background:
+                        linear-gradient(var(--orv-surface-alt), var(--orv-surface-alt)) padding-box,
+                        linear-gradient(120deg, rgba(141, 180, 230, .85), rgba(141, 180, 230, .12) 45%, rgba(141, 180, 230, .5)) border-box;
+                    border: 1px solid transparent;
+                    box-shadow: 0 18px 50px -22px rgba(91, 155, 234, .55);
+                }
+
+                #ai-core .orv__step[aria-selected="true"] .orv__step-num {
+                    box-shadow: 0 0 0 4px rgba(141, 180, 230, .18), 0 0 22px rgba(141, 180, 230, .55);
+                }
+
+                #ai-core .orv__step-fill {
+                    background: linear-gradient(90deg, #5B9BEA, #CFE0FF);
+                    box-shadow: 0 0 10px rgba(141, 180, 230, .8);
+                }
+
+                /* ---------- stage halo: giant mark + radar rings */
+                #ai-core .orv__stage { isolation: isolate; }
+
+                #ai-core .orv__halo {
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    width: min(760px, 150%);
+                    aspect-ratio: 1;
+                    transform: translate(-50%, -50%);
+                    z-index: -1;
+                    pointer-events: none;
+                }
+
+                #ai-core .orv__halo::before {
+                    content: "";
+                    position: absolute;
+                    inset: 18%;
+                    border-radius: 50%;
+                    background: radial-gradient(closest-side, rgba(91, 155, 234, .30), rgba(91, 155, 234, .08) 55%, transparent 100%);
+                    filter: blur(10px);
+                }
+
+                #ai-core .orv__halo-glyph {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    overflow: visible;
+                    animation: orv2-turn 48s linear infinite;
+                }
+
+                #ai-core .orv__halo-a,
+                #ai-core .orv__halo-b {
+                    stroke-width: 1.6;
+                    vector-effect: non-scaling-stroke;
+                }
+
+                #ai-core .orv__halo-a {
+                    stroke: rgba(238, 243, 252, .22);
+                    filter: drop-shadow(0 0 3px rgba(238, 243, 252, .35));
+                }
+
+                #ai-core .orv__halo-b {
+                    stroke: rgba(141, 180, 230, .7);
+                    stroke-width: 2.4;
+                    filter: drop-shadow(0 0 6px rgba(91, 155, 234, .9));
+                }
+
+                html[data-theme="light"] #ai-core .orv__halo-a { stroke: rgba(29, 59, 99, .10); }
+                html[data-theme="light"] #ai-core .orv__halo-b { stroke: rgba(62, 108, 168, .22); }
+
+                @keyframes orv2-turn { to { transform: rotate(360deg); } }
+
+                #ai-core .orv__halo-ring {
+                    position: absolute;
+                    inset: 22%;
+                    border-radius: 50%;
+                    border: 1px solid rgba(141, 180, 230, .45);
+                    opacity: 0;
+                    animation: orv2-ping 6s cubic-bezier(.2, .6, .3, 1) infinite;
+                }
+
+                #ai-core .orv__halo-ring:nth-child(2) { animation-delay: 2s; }
+                #ai-core .orv__halo-ring:nth-child(3) { animation-delay: 4s; }
+
+                @keyframes orv2-ping {
+                    0%   { opacity: 0;   transform: scale(.7); }
+                    15%  { opacity: .9; }
+                    100% { opacity: 0;   transform: scale(1.35); }
+                }
+
+                /* the phone glows from the halo */
+                html[data-theme="dark"] #ai-core .orv__device {
+                    box-shadow:
+                        0 36px 84px rgba(0, 0, 0, .62),
+                        0 0 0 1px rgba(141, 180, 230, .22),
+                        0 0 80px -10px rgba(91, 155, 234, .45),
+                        inset 0 0 0 1px rgba(255, 255, 255, .07);
+                }
+
+                /* ---------- Orvelis vision on the clip */
+                #ai-core .orv__vision {
+                    position: absolute;
+                    inset: 0;
+                    z-index: 1;
+                    pointer-events: none;
+                    transition: transform .56s var(--orv-ease), opacity .3s ease;
+                }
+
+                #ai-core .orv__device.is-sheet-open .orv__vision {
+                    transform: none;
+                }
+
+                #ai-core .orv__vision-box {
+                    position: absolute;
+                    left: 18%;
+                    top: 21%;
+                    width: 34%;
+                    height: 26%;
+                    animation: orv2-track 5s ease-in-out infinite alternate;
+                }
+
+                #ai-core .orv__vision-box--b {
+                    left: 57%;
+                    top: 27%;
+                    width: 30%;
+                    height: 16%;
+                    animation-duration: 6.5s;
+                    animation-delay: -2s;
+                }
+
+                #ai-core .orv__vision-box i {
+                    position: absolute;
+                    width: 14px;
+                    height: 14px;
+                    border: 2px solid #CFE0FF;
+                    filter: drop-shadow(0 0 4px rgba(91, 155, 234, .9));
+                }
+
+                #ai-core .orv__vision-box i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 4px; }
+                #ai-core .orv__vision-box i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 4px; }
+                #ai-core .orv__vision-box i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 4px; }
+                #ai-core .orv__vision-box i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 4px; }
+
+                #ai-core .orv__vision-box b {
+                    position: absolute;
+                    left: 0;
+                    bottom: calc(100% + 6px);
+                    padding: 3px 7px;
+                    white-space: nowrap;
+                    font: 600 10px/1 'JetBrains Mono', ui-monospace, monospace;
+                    letter-spacing: .04em;
+                    color: #08111F;
+                    background: #CFE0FF;
+                    border-radius: 4px;
+                    box-shadow: 0 0 14px rgba(91, 155, 234, .6);
+                }
+
+                #ai-core .orv__vision-box { transition: top .5s var(--orv-ease), height .5s var(--orv-ease); }
+                #ai-core .orv__device.is-sheet-open .orv__vision-box { top: 18%; height: 15%; }
+                #ai-core .orv__device.is-sheet-open .orv__vision-box--b { top: 22%; height: 10%; }
+                #ai-core .orv__device.is-sheet-open .orv__vision-box--b b { top: auto; bottom: calc(100% + 6px); }
+
+                #ai-core .orv__vision-box--b b { bottom: auto; top: calc(100% + 6px); background: rgba(8, 17, 31, .72); color: #CFE0FF; box-shadow: inset 0 0 0 1px rgba(207, 224, 255, .5); }
+
+                @keyframes orv2-track {
+                    0%   { transform: translate(0, 0) scale(1); }
+                    50%  { transform: translate(3%, -4%) scale(1.04); }
+                    100% { transform: translate(-2%, 2%) scale(.97); }
+                }
+
+                #ai-core .orv__vision-sweep {
+                    position: absolute;
+                    left: 0;
+                    right: 0;
+                    top: 0;
+                    height: 28%;
+                    background: linear-gradient(to bottom, transparent, rgba(91, 155, 234, .16) 75%, rgba(207, 224, 255, .7) 99%, transparent);
+                    mix-blend-mode: screen;
+                    opacity: 0;
+                }
+
+                /* step 2 (scan): the beam runs and the boxes re-lock */
+                #ai-core:has([data-orv-step="1"][aria-selected="true"]) .orv__vision-sweep {
+                    animation: orv2-sweep 1.6s cubic-bezier(.5, 0, .5, 1) infinite;
+                }
+
+                #ai-core:has([data-orv-step="1"][aria-selected="true"]) .orv__vision-box i {
+                    border-color: #8DB4E6;
+                    animation: orv2-blink .4s steps(2) 4;
+                }
+
+                @keyframes orv2-sweep {
+                    from { opacity: 1; transform: translateY(-100%); }
+                    to   { opacity: 1; transform: translateY(260%); }
+                }
+
+                @keyframes orv2-blink { 50% { opacity: .2; } }
+
+                /* ---------- phones: steps fold into an accordion above the phone */
+                @media (max-width: 980px) {
+                    #ai-core .orv__grid { gap: 20px; }
+                    #ai-core .orv__copy { display: contents; }
+                    #ai-core .orv__head { order: 1; }
+                    #ai-core .orv__lede { order: 2; }
+                    #ai-core .orv__walk-bar { order: 3; }
+                    #ai-core .orv__steps { order: 4; }
+                    #ai-core .orv__stage { order: 5; margin-top: 6px; }
+                    #ai-core .orv__actions { order: 6; }
+
+                    #ai-core .orv__step[aria-selected="false"] { align-items: center; }
+                    #ai-core .orv__step[aria-selected="false"] .orv__step-body > span { display: none; }
+                    #ai-core .orv__step[aria-selected="false"] .orv__step-body strong {
+                        display: block;
+                        overflow: hidden;
+                        white-space: nowrap;
+                        text-overflow: ellipsis;
+                        font-size: 15px;
+                        opacity: .82;
+                    }
+
+                    #ai-core .orv__halo { width: 150%; }
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    #ai-core .orv__title span,
+                    #ai-core .orv__halo-glyph,
+                    #ai-core .orv__halo-ring,
+                    #ai-core .orv__vision-box,
+                    #ai-core .orv__vision-box i,
+                    #ai-core .orv__vision-sweep { animation: none !important; }
+                    #ai-core .orv__halo-ring { opacity: .25; }
+                }
+            </style>
             <div class="section__container orv__shell">
                 <div class="orv__grid">
                     <!-- Left: Clear 4-Step Product Instruction -->
@@ -7302,6 +7564,17 @@
 
                     <!-- Right: Clean Datariot App Preview -->
                     <div class="orv__stage" id="orvStage">
+                        <div class="orv__halo" aria-hidden="true">
+                            <span class="orv__halo-ring"></span>
+                            <span class="orv__halo-ring"></span>
+                            <span class="orv__halo-ring"></span>
+                            <svg class="orv__halo-glyph" viewBox="0 0 128 128" fill="none">
+                                <g transform="rotate(38 64 64)" stroke-linecap="round">
+                                    <path class="orv__halo-a" d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837" />
+                                    <path class="orv__halo-b" d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163" />
+                                </g>
+                            </svg>
+                        </div>
                         <div class="orv__rig" id="orvRig">
                             <div class="orv__device" id="orvGuideDevice">
                                 <div class="orv__screen">
@@ -7311,6 +7584,17 @@
                                             loading="lazy" decoding="async">
                                     </div>
                                     <div class="orv__clip-scrim" aria-hidden="true"></div>
+                                    <div class="orv__vision" aria-hidden="true">
+                                        <span class="orv__vision-sweep"></span>
+                                        <span class="orv__vision-box">
+                                            <i></i><i></i><i></i><i></i>
+                                            <b>Lava fountain · 0:18</b>
+                                        </span>
+                                        <span class="orv__vision-box orv__vision-box--b">
+                                            <i></i><i></i><i></i><i></i>
+                                            <b>Gas plume · SO₂?</b>
+                                        </span>
+                                    </div>
 
                                     <header class="orv__app-top">
                                         <div class="orv__app-tabs" aria-hidden="true">
