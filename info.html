@@ -7150,357 +7150,1138 @@
                 }
             </style>
 
+            <style id="orvelis-guide-v2">
+                /* Orvelis, louder. The phone sits inside a giant slowly turning
+                   Orvelis mark with radar rings pulsing out of it; on the clip
+                   itself Orvelis "sees": tracking boxes lock onto the lava and
+                   the plume, and a scan beam sweeps the frame on step 2. The
+                   active step gets a lit edge. On phones the steps fold into an
+                   accordion above the phone so the demo is on screen. */
+
+                /* ---------- title: light running through "A second look." */
+                #ai-core .orv__title span {
+                    background: linear-gradient(100deg, #9AA6B8 0%, #C9D6E8 30%, #FFFFFF 45%, #C9D6E8 60%, #9AA6B8 100%);
+                    background-size: 250% 100%;
+                    -webkit-background-clip: text;
+                    background-clip: text;
+                    color: transparent;
+                    animation: orv2-sheen 6s ease-in-out infinite;
+                }
+
+                html[data-theme="light"] #ai-core .orv__title span {
+                    background-image: linear-gradient(100deg, #07080C 0%, #3A4252 35%, #D8E7FA 48%, #3A4252 62%, #07080C 100%);
+                }
+
+                @keyframes orv2-sheen {
+                    0%, 20% { background-position: 100% 0; }
+                    60%, 100% { background-position: 0% 0; }
+                }
+
+                /* ---------- active step: lit edge + glow */
+                #ai-core .orv__step { border: 1px solid transparent; }
+
+                #ai-core .orv__step[aria-selected="true"] {
+                    background:
+                        linear-gradient(var(--orv-surface-alt), var(--orv-surface-alt)) padding-box,
+                        linear-gradient(120deg, rgba(216, 231, 250, .85), rgba(216, 231, 250, .12) 45%, rgba(216, 231, 250, .5)) border-box;
+                    border: 1px solid transparent;
+                    box-shadow: 0 18px 50px -22px rgba(216, 231, 250, .55);
+                }
+
+                #ai-core .orv__step[aria-selected="true"] .orv__step-num {
+                    box-shadow: 0 0 0 4px rgba(216, 231, 250, .18), 0 0 22px rgba(216, 231, 250, .55);
+                }
+
+                #ai-core .orv__step-fill {
+                    background: linear-gradient(90deg, #8E90A0, #D8E7FA);
+                    box-shadow: 0 0 10px rgba(216, 231, 250, .8);
+                }
+
+                /* ---------- stage halo: giant mark + radar rings */
+                #ai-core .orv__stage { isolation: isolate; }
+
+                #ai-core .orv__halo {
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    width: min(760px, 150%);
+                    aspect-ratio: 1;
+                    transform: translate(-50%, -50%);
+                    z-index: -1;
+                    pointer-events: none;
+                }
+
+                #ai-core .orv__halo::before {
+                    content: "";
+                    position: absolute;
+                    inset: 18%;
+                    border-radius: 50%;
+                    background: radial-gradient(closest-side, rgba(216, 231, 250, .30), rgba(216, 231, 250, .08) 55%, transparent 100%);
+                    filter: blur(10px);
+                }
+
+                #ai-core .orv__halo-glyph {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    overflow: visible;
+                    animation: orv2-turn 48s linear infinite;
+                }
+
+                #ai-core .orv__halo-a,
+                #ai-core .orv__halo-b {
+                    stroke-width: 1.6;
+                    vector-effect: non-scaling-stroke;
+                }
+
+                #ai-core .orv__halo-a {
+                    stroke: rgba(238, 238, 240, .22);
+                    filter: drop-shadow(0 0 3px rgba(238, 238, 240, .35));
+                }
+
+                #ai-core .orv__halo-b {
+                    stroke: rgba(216, 231, 250, .7);
+                    stroke-width: 2.4;
+                    filter: drop-shadow(0 0 6px rgba(216, 231, 250, .9));
+                }
+
+                html[data-theme="light"] #ai-core .orv__halo-a { stroke: rgba(7, 8, 12, .10); }
+                html[data-theme="light"] #ai-core .orv__halo-b { stroke: rgba(58, 66, 82, .22); }
+
+                @keyframes orv2-turn { to { transform: rotate(360deg); } }
+
+                #ai-core .orv__halo-ring {
+                    position: absolute;
+                    inset: 22%;
+                    border-radius: 50%;
+                    border: 1px solid rgba(216, 231, 250, .45);
+                    opacity: 0;
+                    animation: orv2-ping 6s cubic-bezier(.2, .6, .3, 1) infinite;
+                }
+
+                #ai-core .orv__halo-ring:nth-child(2) { animation-delay: 2s; }
+                #ai-core .orv__halo-ring:nth-child(3) { animation-delay: 4s; }
+
+                @keyframes orv2-ping {
+                    0%   { opacity: 0;   transform: scale(.7); }
+                    15%  { opacity: .9; }
+                    100% { opacity: 0;   transform: scale(1.35); }
+                }
+
+                /* the phone glows from the halo */
+                html[data-theme="dark"] #ai-core .orv__device {
+                    box-shadow:
+                        0 36px 84px rgba(0, 0, 0, .62),
+                        0 0 0 1px rgba(216, 231, 250, .22),
+                        0 0 80px -10px rgba(216, 231, 250, .45),
+                        inset 0 0 0 1px rgba(255, 255, 255, .07);
+                }
+
+                /* ---------- LIVE BREAKDOWN: how Orvelis works, on one clip ----------
+                   The clip plays, its words light up as they are said. Orvelis
+                   catches the phrases that matter and they fly into Claim /
+                   Missing / Context. Then it checks sources and writes the
+                   answer. Runs when in view; Replay restarts it. */
+                #ai-core .orv-intro {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: flex-end;
+                    justify-content: space-between;
+                    gap: 14px 40px;
+                    margin: 0 0 clamp(22px, 3vw, 34px);
+                }
+
+                #ai-core .orv-intro .orv__title { font-size: clamp(40px, 5.2vw, 72px); }
+
+                #ai-core .orv-intro__sub {
+                    margin: 0;
+                    max-width: 42ch;
+                    color: var(--orv-muted);
+                    font: 500 16px/1.55 'Manrope', sans-serif;
+                }
+
+                #ai-core .orv-live {
+                    --ice: #D8E7FA;
+                    --blue: #8E90A0;
+                    --amber: #D8E7FA;
+                    --green: #D8E7FA;
+                    position: relative;
+                    display: grid;
+                    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+                    gap: 0;
+                    margin: 0 0 clamp(40px, 6vw, 80px);
+                    border-radius: 26px;
+                    overflow: hidden;
+                    background: linear-gradient(160deg, #11131A, #0A0B10 60%);
+                    box-shadow:
+                        0 0 0 1px rgba(216, 231, 250, .2),
+                        0 50px 120px -50px rgba(216, 231, 250, .55),
+                        0 30px 60px -30px rgba(0, 0, 0, .8);
+                    color: #EEEEF0;
+                }
+
+                html[data-theme="light"] #ai-core .orv-live { background: linear-gradient(160deg, #11131A, #0A0B10 60%); }
+
+                /* clip side */
+                #ai-core .orv-live__clip {
+                    display: flex;
+                    flex-direction: column;
+                    border-right: 1px solid rgba(216, 231, 250, .14);
+                }
+
+                #ai-core .orv-live__video {
+                    position: relative;
+                    aspect-ratio: 16 / 10;
+                    overflow: hidden;
+                    background: #000;
+                }
+
+                #ai-core .orv-live__video video {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    object-position: 40% 50%;
+                }
+
+                #ai-core .orv-live__video::after {
+                    content: "";
+                    position: absolute;
+                    inset: 0;
+                    background: linear-gradient(180deg, rgba(0, 0, 0, .35), transparent 30%, transparent 70%, rgba(0, 0, 0, .55));
+                    pointer-events: none;
+                }
+
+                #ai-core .orv-live__creator,
+                #ai-core .orv-live__time {
+                    position: absolute;
+                    z-index: 2;
+                    top: 14px;
+                    font: 600 12px/1 'Manrope', sans-serif;
+                }
+
+                #ai-core .orv-live__creator { left: 16px; }
+                #ai-core .orv-live__time {
+                    right: 14px;
+                    padding: 5px 8px;
+                    font-family: 'JetBrains Mono', ui-monospace, monospace;
+                    background: rgba(0, 0, 0, .5);
+                    border-radius: 6px;
+                }
+
+                #ai-core .orv-live__bar {
+                    position: absolute;
+                    z-index: 2;
+                    left: 16px;
+                    right: 16px;
+                    bottom: 14px;
+                    height: 3px;
+                    border-radius: 3px;
+                    background: rgba(255, 255, 255, .25);
+                    overflow: hidden;
+                }
+
+                #ai-core .orv-live__bar i {
+                    display: block;
+                    height: 100%;
+                    background: #fff;
+                    transform-origin: left;
+                    transform: scaleX(0);
+                    transition: transform .3s linear;
+                }
+
+                /* Orvelis reading the frames */
+                #ai-core .orv-live__scan {
+                    position: absolute;
+                    z-index: 1;
+                    left: 0;
+                    right: 0;
+                    top: 0;
+                    height: 40%;
+                    background: linear-gradient(180deg, transparent, rgba(216, 231, 250, .18) 80%, rgba(216, 231, 250, .8) 99%, transparent);
+                    opacity: 0;
+                    pointer-events: none;
+                }
+
+                #ai-core .orv-live[data-stage="0"] .orv-live__scan,
+                #ai-core .orv-live[data-stage="1"] .orv-live__scan { animation: orv-live-scan 2.2s cubic-bezier(.5, 0, .5, 1) infinite; }
+
+                @keyframes orv-live-scan {
+                    from { opacity: 1; transform: translateY(-100%); }
+                    to   { opacity: 1; transform: translateY(250%); }
+                }
+
+                #ai-core .orv-live__framebox {
+                    position: absolute;
+                    z-index: 2;
+                    left: 30%;
+                    top: 26%;
+                    width: 26%;
+                    height: 50%;
+                    opacity: 0;
+                    transform: scale(1.25);
+                    transition: opacity .35s ease, transform .5s cubic-bezier(.2, .8, .2, 1);
+                }
+
+                #ai-core .orv-live.is-frame .orv-live__framebox { opacity: 1; transform: scale(1); }
+
+                #ai-core .orv-live__framebox i {
+                    position: absolute;
+                    width: 14px;
+                    height: 14px;
+                    border: 2px solid var(--blue);
+                    filter: drop-shadow(0 0 4px rgba(216, 231, 250, .9));
+                }
+
+                #ai-core .orv-live__framebox i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+                #ai-core .orv-live__framebox i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+                #ai-core .orv-live__framebox i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+                #ai-core .orv-live__framebox i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+
+                #ai-core .orv-live__framebox b {
+                    position: absolute;
+                    left: 0;
+                    bottom: calc(100% + 6px);
+                    padding: 3px 6px;
+                    white-space: nowrap;
+                    font: 600 10px/1 'JetBrains Mono', ui-monospace, monospace;
+                    color: #07080C;
+                    background: var(--blue);
+                    border-radius: 4px;
+                }
+
+                /* transcript, karaoke style */
+                #ai-core .orv-live__transcript {
+                    flex: 1;
+                    padding: 20px 22px 24px;
+                }
+
+                #ai-core .orv-live__label,
+                #ai-core .orv-live__answer > b {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 7px;
+                    margin-bottom: 10px;
+                    font: 600 10.5px/1 'JetBrains Mono', ui-monospace, monospace;
+                    letter-spacing: .14em;
+                    text-transform: uppercase;
+                    color: rgba(216, 231, 250, .6);
+                }
+
+                #ai-core .orv-live__label svg { width: 14px; height: 14px; }
+
+                #ai-core .orv-live__text {
+                    margin: 0;
+                    font: 600 clamp(19px, 1.7vw, 23px)/1.5 'Manrope', sans-serif;
+                    letter-spacing: -.01em;
+                    color: rgba(238, 238, 240, .28);
+                }
+
+                #ai-core .orv-live__w { transition: color .2s ease; }
+                #ai-core .orv-live__w.is-said { color: #EEEEF0; }
+
+                #ai-core .orv-live__phrase {
+                    border-radius: 6px;
+                    padding: 1px 2px;
+                    margin: 0 -2px;
+                    background-image: linear-gradient(var(--c), var(--c));
+                    background-size: 0% 2px;
+                    background-repeat: no-repeat;
+                    background-position: 0 100%;
+                    transition: background-size .45s cubic-bezier(.2, .8, .2, 1), background-color .3s ease;
+                }
+
+                #ai-core .orv-live__phrase[data-tag="claim"]   { --c: var(--ice); }
+                #ai-core .orv-live__phrase[data-tag="missing"] { --c: var(--amber); }
+                #ai-core .orv-live__phrase[data-tag="context"] { --c: var(--blue); }
+
+                #ai-core .orv-live__phrase.is-caught {
+                    background-size: 100% 2px;
+                    background-color: color-mix(in srgb, var(--c) 14%, transparent);
+                }
+
+                #ai-core .orv-live__phrase.is-caught .orv-live__w { color: var(--c); }
+
+                /* the flying chip */
+                .orv-live__fly {
+                    position: fixed;
+                    z-index: 9999;
+                    padding: 3px 8px;
+                    font: 700 15px/1.3 'Manrope', sans-serif;
+                    white-space: nowrap;
+                    color: #07080C;
+                    background: var(--c, #D8E7FA);
+                    border-radius: 8px;
+                    box-shadow: 0 10px 30px -6px var(--c, #D8E7FA);
+                    pointer-events: none;
+                }
+
+                .orv-live__fly.is-claim   { --c: #D8E7FA; }
+                .orv-live__fly.is-missing { --c: #D8E7FA; }
+                .orv-live__fly.is-context { --c: #8E90A0; }
+
+                /* Orvelis side */
+                #ai-core .orv-live__brain {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 16px;
+                    padding: 20px 22px 24px;
+                    min-width: 0;
+                }
+
+                #ai-core .orv-live__head {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                }
+
+                #ai-core .orv-live__glyph {
+                    flex: none;
+                    display: grid;
+                    place-items: center;
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 12px;
+                    background: rgba(216, 231, 250, .12);
+                    box-shadow: inset 0 0 0 1px rgba(216, 231, 250, .25);
+                }
+
+                #ai-core .orv-live__glyph svg { width: 24px; height: 24px; }
+                #ai-core .orv-live:not([data-stage="3"]) .orv-live__glyph svg { animation: orvelis-mark-spin 1.6s linear infinite; }
+
+                #ai-core .orv-live__who { flex: 1; min-width: 0; display: grid; gap: 3px; }
+                #ai-core .orv-live__who b { font: 700 15px/1.2 'Manrope', sans-serif; }
+                #ai-core .orv-live__who span { font: 500 13px/1.3 'Manrope', sans-serif; color: rgba(216, 231, 250, .7); }
+
+                #ai-core .orv-live__replay {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 7px;
+                    height: 34px;
+                    padding: 0 13px;
+                    font: 600 13px/1 'Manrope', sans-serif;
+                    color: #EEEEF0;
+                    background: rgba(255, 255, 255, .06);
+                    border: 1px solid rgba(255, 255, 255, .14);
+                    border-radius: 999px;
+                    cursor: pointer;
+                }
+
+                #ai-core .orv-live__replay svg { width: 14px; height: 14px; }
+                #ai-core .orv-live__replay:hover { background: rgba(255, 255, 255, .12); }
+
+                /* stage rail */
+                #ai-core .orv-live__stages {
+                    display: grid;
+                    grid-template-columns: repeat(4, 1fr);
+                    gap: 6px;
+                    margin: 0;
+                    padding: 0;
+                    list-style: none;
+                }
+
+                #ai-core .orv-live__stages li {
+                    position: relative;
+                    padding-top: 10px;
+                    font: 600 10.5px/1.2 'JetBrains Mono', ui-monospace, monospace;
+                    letter-spacing: .06em;
+                    text-transform: uppercase;
+                    color: rgba(216, 231, 250, .35);
+                    transition: color .3s ease;
+                }
+
+                #ai-core .orv-live__stages i {
+                    position: absolute;
+                    left: 0;
+                    right: 0;
+                    top: 0;
+                    height: 3px;
+                    border-radius: 3px;
+                    background: rgba(216, 231, 250, .16);
+                    overflow: hidden;
+                }
+
+                #ai-core .orv-live__stages i::after {
+                    content: "";
+                    position: absolute;
+                    inset: 0;
+                    background: linear-gradient(90deg, #8E90A0, #D8E7FA);
+                    box-shadow: 0 0 10px rgba(216, 231, 250, .9);
+                    transform-origin: left;
+                    transform: scaleX(0);
+                    transition: transform .5s ease;
+                }
+
+                #ai-core .orv-live[data-stage="0"] [data-s="0"],
+                #ai-core .orv-live[data-stage="1"] :is([data-s="0"], [data-s="1"]),
+                #ai-core .orv-live[data-stage="2"] :is([data-s="0"], [data-s="1"], [data-s="2"]),
+                #ai-core .orv-live[data-stage="3"] li { color: #EEEEF0; }
+
+                #ai-core .orv-live[data-stage="1"] [data-s="0"] i::after,
+                #ai-core .orv-live[data-stage="2"] :is([data-s="0"], [data-s="1"]) i::after,
+                #ai-core .orv-live[data-stage="3"] li i::after { transform: scaleX(1); }
+
+                #ai-core .orv-live[data-stage="0"] [data-s="0"] i::after,
+                #ai-core .orv-live[data-stage="1"] [data-s="1"] i::after,
+                #ai-core .orv-live[data-stage="2"] [data-s="2"] i::after { animation: orv-live-load 1.4s ease-in-out infinite; }
+
+                @keyframes orv-live-load {
+                    0%   { transform: scaleX(0); transform-origin: left; }
+                    50%  { transform: scaleX(1); transform-origin: left; }
+                    51%  { transform: scaleX(1); transform-origin: right; }
+                    100% { transform: scaleX(0); transform-origin: right; }
+                }
+
+                /* the three verdict cards */
+                #ai-core .orv-live__cards {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 10px;
+                }
+
+                #ai-core .orv-live__card {
+                    position: relative;
+                    min-height: 132px;
+                    padding: 12px 13px 12px;
+                    border-radius: 14px;
+                    border: 1px dashed rgba(216, 231, 250, .22);
+                    background: rgba(255, 255, 255, .02);
+                    transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
+                }
+
+                #ai-core .orv-live__card.is-claim   { --c: #D8E7FA; }
+                #ai-core .orv-live__card.is-missing { --c: #D8E7FA; }
+                #ai-core .orv-live__card.is-context { --c: #8E90A0; }
+
+                #ai-core .orv-live__card b {
+                    display: block;
+                    font: 700 10.5px/1 'JetBrains Mono', ui-monospace, monospace;
+                    letter-spacing: .16em;
+                    text-transform: uppercase;
+                    color: var(--c);
+                    opacity: .55;
+                }
+
+                #ai-core .orv-live__card p {
+                    margin: 9px 0 8px;
+                    font: 600 14px/1.4 'Manrope', sans-serif;
+                    color: #EEEEF0;
+                    opacity: 0;
+                    transform: translateY(6px);
+                    transition: opacity .35s ease, transform .35s ease;
+                }
+
+                #ai-core .orv-live__card small {
+                    font: 500 11px/1 'JetBrains Mono', ui-monospace, monospace;
+                    color: rgba(216, 231, 250, .55);
+                    opacity: 0;
+                    transition: opacity .35s ease .1s;
+                }
+
+                #ai-core .orv-live__card.is-in:not(.is-waiting) {
+                    border-style: solid;
+                    border-color: color-mix(in srgb, var(--c) 55%, transparent);
+                    background: color-mix(in srgb, var(--c) 9%, rgba(14, 16, 23, .9));
+                    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 18%, transparent), 0 16px 40px -18px var(--c);
+                }
+
+                #ai-core .orv-live__card.is-in:not(.is-waiting) b { opacity: 1; }
+                #ai-core .orv-live__card.is-in:not(.is-waiting) p { opacity: 1; transform: none; }
+                #ai-core .orv-live__card.is-in:not(.is-waiting) small { opacity: 1; }
+                #ai-core .orv-live__card.is-pop { animation: orv-live-pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+
+                @keyframes orv-live-pop { 0% { transform: scale(.96); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
+
+                /* sources being checked */
+                #ai-core .orv-live__sources {
+                    display: grid;
+                    gap: 6px;
+                    margin: 0;
+                    padding: 0;
+                    list-style: none;
+                }
+
+                #ai-core .orv-live__sources li {
+                    display: grid;
+                    grid-template-columns: 20px auto 1fr;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 8px 12px;
+                    border-radius: 10px;
+                    background: rgba(255, 255, 255, .03);
+                    font: 600 13px/1.3 'Manrope', sans-serif;
+                    opacity: .35;
+                    transition: opacity .3s ease, background .3s ease;
+                }
+
+                #ai-core .orv-live__sources span { font-weight: 500; color: rgba(216, 231, 250, .6); text-align: right; }
+
+                #ai-core .orv-live__sources i {
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 50%;
+                    border: 2px solid rgba(216, 231, 250, .35);
+                    position: relative;
+                }
+
+                #ai-core .orv-live__sources li.is-checking { opacity: 1; background: rgba(216, 231, 250, .08); }
+                #ai-core .orv-live__sources li.is-checking i { border-color: rgba(216, 231, 250, .25); border-top-color: #D8E7FA; animation: orvelis-mark-spin .7s linear infinite; }
+                #ai-core .orv-live__sources li.is-done { opacity: 1; }
+                #ai-core .orv-live__sources li.is-done i { border-color: var(--green); background: var(--green); box-shadow: 0 0 12px rgba(216, 231, 250, .6); }
+                #ai-core .orv-live__sources li.is-done i::after {
+                    content: "";
+                    position: absolute;
+                    left: 4.5px;
+                    top: 1.5px;
+                    width: 4px;
+                    height: 8px;
+                    border: solid #07080C;
+                    border-width: 0 2px 2px 0;
+                    transform: rotate(45deg);
+                }
+
+                /* the answer */
+                #ai-core .orv-live__answer {
+                    position: relative;
+                    padding: 14px 16px 16px;
+                    border-radius: 14px;
+                    background: linear-gradient(135deg, rgba(216, 231, 250, .18), rgba(216, 231, 250, .06));
+                    box-shadow: inset 0 0 0 1px rgba(216, 231, 250, .3);
+                    min-height: 104px;
+                    opacity: .4;
+                    transition: opacity .4s ease, box-shadow .4s ease;
+                }
+
+                #ai-core .orv-live[data-stage="3"] .orv-live__answer {
+                    opacity: 1;
+                    box-shadow: inset 0 0 0 1px rgba(216, 231, 250, .55), 0 20px 60px -24px rgba(216, 231, 250, .9);
+                }
+
+                #ai-core .orv-live__answer > b { margin-bottom: 8px; color: var(--ice); }
+
+                #ai-core .orv-live__answer p {
+                    margin: 0;
+                    font: 600 16.5px/1.45 'Manrope', sans-serif;
+                    color: #fff;
+                }
+
+                #ai-core .orv-live[data-stage="3"] .orv-live__answer p::after {
+                    content: "";
+                    display: inline-block;
+                    width: 2px;
+                    height: 1.1em;
+                    margin-left: 2px;
+                    vertical-align: -3px;
+                    background: var(--ice);
+                    animation: orv-lens-blink 1s steps(2) infinite;
+                }
+
+                @keyframes orv-lens-blink { 50% { opacity: .2; } }
+
+                @media (max-width: 980px) {
+                    #ai-core .orv-live { grid-template-columns: minmax(0, 1fr); border-radius: 22px; margin-bottom: 36px; }
+                    #ai-core .orv-live__clip { border-right: 0; border-bottom: 1px solid rgba(216, 231, 250, .14); }
+                    #ai-core .orv-live__transcript { padding: 16px 16px 18px; }
+                    #ai-core .orv-live__text { font-size: 18px; }
+                    #ai-core .orv-live__brain { padding: 16px 14px 18px; gap: 14px; }
+                    #ai-core .orv-live__cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+                    #ai-core .orv-live__card { min-height: 0; display: grid; grid-template-columns: 72px 1fr; column-gap: 10px; align-items: baseline; padding: 11px 12px; }
+                    #ai-core .orv-live__card b { grid-row: span 2; font-size: 10px; }
+                    #ai-core .orv-live__card p { margin: 0 0 4px; font-size: 13.5px; }
+                    #ai-core .orv-live__sources span { display: none; }
+                    #ai-core .orv-live__stages li { font-size: 9px; letter-spacing: .02em; }
+                    #ai-core .orv-live__replay span { display: none; }
+                    #ai-core .orv-intro__sub { font-size: 15px; }
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    #ai-core .orv-live__scan,
+                    #ai-core .orv-live__glyph svg,
+                    #ai-core .orv-live__stages i::after,
+                    #ai-core .orv-live__card { animation: none !important; }
+                }
+
+                /* timeline moments on the clip's progress bar */
+                #ai-core .orv-live__bar { overflow: visible; }
+                #ai-core .orv-live__bar i { border-radius: 3px; }
+                #ai-core .orv-live__bar em {
+                    position: absolute;
+                    left: var(--t);
+                    top: 50%;
+                    width: 11px;
+                    height: 11px;
+                    margin: -5.5px 0 0 -5.5px;
+                    border-radius: 50%;
+                    background: var(--c);
+                    box-shadow: 0 0 0 3px rgba(0, 0, 0, .45), 0 0 12px var(--c);
+                    transform: scale(0);
+                    transition: transform .4s cubic-bezier(.2, 1.6, .4, 1);
+                }
+                #ai-core .orv-live__bar em[data-m="claim"]   { --c: #D8E7FA; }
+                #ai-core .orv-live__bar em[data-m="missing"] { --c: #D8E7FA; }
+                #ai-core .orv-live__bar em[data-m="context"] { --c: #8E90A0; }
+                #ai-core .orv-live__bar em.is-on { transform: scale(1); }
+
+                /* Ask: follow-up questions about the exact second */
+                #ai-core .orv-live__ask {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 8px;
+                    margin-top: -4px;
+                    opacity: 0;
+                    transform: translateY(8px);
+                    pointer-events: none;
+                    transition: opacity .4s ease, transform .4s ease;
+                }
+                #ai-core .orv-live.can-ask .orv-live__ask { opacity: 1; transform: none; pointer-events: auto; }
+                #ai-core .orv-live__ask > span {
+                    width: 100%;
+                    font: 600 10.5px/1 'JetBrains Mono', ui-monospace, monospace;
+                    letter-spacing: .14em;
+                    text-transform: uppercase;
+                    color: rgba(216, 231, 250, .6);
+                }
+                #ai-core .orv-live__ask button {
+                    position: relative;
+                    height: 36px;
+                    padding: 0 14px;
+                    font: 600 13.5px/1 'Manrope', sans-serif;
+                    color: #EEEEF0;
+                    background: rgba(216, 231, 250, .08);
+                    border: 1px solid rgba(216, 231, 250, .3);
+                    border-radius: 999px;
+                    cursor: pointer;
+                    overflow: hidden;
+                    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .15s ease;
+                }
+                #ai-core .orv-live__ask button:hover { background: rgba(216, 231, 250, .16); }
+                #ai-core .orv-live__ask button:active { transform: scale(.97); }
+                #ai-core .orv-live__ask button.is-active { color: #07080C; background: #D8E7FA; border-color: #D8E7FA; box-shadow: 0 0 24px rgba(216, 231, 250, .55); }
+                #ai-core .orv-live__ask button.is-tap::after {
+                    content: "";
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    width: 30px;
+                    height: 30px;
+                    margin: -15px 0 0 -15px;
+                    border-radius: 50%;
+                    background: rgba(216, 231, 250, .55);
+                    animation: orv-live-tap .7s ease-out forwards;
+                }
+                @keyframes orv-live-tap { from { transform: scale(.2); opacity: 1; } to { transform: scale(7); opacity: 0; } }
+
+                #ai-core .orv-live__answer p { white-space: pre-line; }
+                #ai-core .orv-live.is-asking .orv-live__glyph svg { animation: orvelis-mark-spin 1s linear infinite; }
+
+                #ai-core > .section__container > .orv__actions,
+                #ai-core .orv__shell > .orv__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+
+                @media (min-width: 981px) {
+                    #ai-core .orv-live__video { aspect-ratio: auto; flex: 1 1 auto; min-height: 320px; }
+                    #ai-core .orv-live__transcript { flex: 0 0 auto; }
+                    #ai-core .orv-live { margin-bottom: 40px; }
+                }
+
+                @media (max-width: 980px) {
+                    #ai-core .orv-live__ask button { height: 34px; font-size: 13px; padding: 0 12px; }
+                }
+
+                /* ---------- phones: steps fold into an accordion above the phone */
+                @media (max-width: 980px) {
+                    #ai-core .orv__grid { gap: 20px; }
+                    #ai-core .orv__copy { display: contents; }
+                    #ai-core .orv__lede { order: 2; }
+                    #ai-core .orv__walk-bar { order: 3; }
+                    #ai-core .orv__steps { order: 4; }
+                    #ai-core .orv__stage { order: 5; margin-top: 6px; }
+                    #ai-core .orv__actions { order: 6; }
+
+                    #ai-core .orv__step[aria-selected="false"] { align-items: center; }
+                    #ai-core .orv__step[aria-selected="false"] .orv__step-body > span { display: none; }
+                    #ai-core .orv__step[aria-selected="false"] .orv__step-body strong {
+                        display: block;
+                        overflow: hidden;
+                        white-space: nowrap;
+                        text-overflow: ellipsis;
+                        font-size: 15px;
+                        opacity: .82;
+                    }
+
+                    #ai-core .orv__halo { width: 150%; }
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    #ai-core .orv__title span,
+                    #ai-core .orv__halo-glyph,
+                    #ai-core .orv__halo-ring { animation: none !important; }
+                    #ai-core .orv__halo-ring { opacity: .25; }
+                }
+
+                /* ---------- platform palette: graphite + ice only.
+                   The three kinds are told apart by form, not hue:
+                   Claim = solid, Missing = hollow / dashed, Context = muted. */
+                #ai-core .orv-live { --ice: #D8E7FA; --blue: #8E90A0; --amber: #D8E7FA; --green: #D8E7FA; }
+                #ai-core .orv-live__card.is-claim,
+                #ai-core .orv-live__card.is-missing { --c: #D8E7FA; }
+                #ai-core .orv-live__card.is-context { --c: #8E90A0; }
+
+                #ai-core .orv-live__card b::before {
+                    display: inline-block;
+                    width: 8px;
+                    height: 8px;
+                    margin-right: 8px;
+                    vertical-align: 0;
+                    border-radius: 50%;
+                    content: "";
+                    background: var(--c);
+                }
+                #ai-core .orv-live__card.is-missing b::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }
+                #ai-core .orv-live__card.is-context b::before { background: linear-gradient(90deg, var(--c) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--c); }
+
+                #ai-core .orv-live__card.is-missing.is-in:not(.is-waiting) {
+                    border-style: dashed;
+                    background:
+                        repeating-linear-gradient(135deg, rgba(216, 231, 250, .045) 0 6px, transparent 6px 12px),
+                        rgba(14, 16, 23, .9);
+                }
+                #ai-core .orv-live__card.is-context.is-in:not(.is-waiting) { box-shadow: none; }
+
+                /* transcript highlights */
+                #ai-core .orv-live__phrase[data-tag="claim"],
+                #ai-core .orv-live__phrase[data-tag="missing"] { --c: #D8E7FA; }
+                #ai-core .orv-live__phrase[data-tag="context"] { --c: #8E90A0; }
+                #ai-core .orv-live__phrase[data-tag="claim"].is-caught .orv-live__w { color: #FFFFFF; }
+                #ai-core .orv-live__phrase[data-tag="missing"].is-caught {
+                    background-image: none;
+                    background-color: transparent;
+                    border-radius: 0;
+                    box-shadow: inset 0 -2px 0 -0px transparent;
+                    border-bottom: 2px dashed #D8E7FA;
+                }
+                #ai-core .orv-live__phrase[data-tag="missing"].is-caught .orv-live__w { color: #D8E7FA; }
+                #ai-core .orv-live__phrase[data-tag="context"].is-caught .orv-live__w { color: #B4B7C3; }
+
+                /* flying chips */
+                .orv-live__fly { color: #07080C; background: #D8E7FA; box-shadow: 0 10px 30px -8px rgba(216, 231, 250, .6); }
+                .orv-live__fly.is-missing { color: #D8E7FA; background: #0E1017; border: 1.5px dashed #D8E7FA; box-shadow: none; }
+                .orv-live__fly.is-context { color: #EEEEF0; background: #2A2D38; box-shadow: none; }
+
+                /* moments on the timeline */
+                #ai-core .orv-live__bar em[data-m="claim"] { --c: #D8E7FA; }
+                #ai-core .orv-live__bar em[data-m="missing"] { --c: #D8E7FA; background: #07080C; box-shadow: inset 0 0 0 2px #D8E7FA, 0 0 0 3px rgba(0, 0, 0, .45); }
+                #ai-core .orv-live__bar em[data-m="context"] { --c: #8E90A0; }
+
+                /* frame box + sources */
+                #ai-core .orv-live__framebox i { border-color: #D8E7FA; filter: drop-shadow(0 0 4px rgba(216, 231, 250, .6)); }
+                #ai-core .orv-live__framebox b { background: #D8E7FA; color: #07080C; }
+                #ai-core .orv-live__sources li.is-done i { border-color: #D8E7FA; background: #D8E7FA; box-shadow: 0 0 10px rgba(216, 231, 250, .35); }
+                #ai-core .orv-live__stages i::after { background: #D8E7FA; box-shadow: 0 0 8px rgba(216, 231, 250, .6); }
+            </style>
             <div class="section__container orv__shell">
-                <div class="orv__grid">
-                    <!-- Left: Clear 4-Step Product Instruction -->
-                    <div class="orv__copy">
-                        <div class="orv__head">
-                            <span class="orv__mark" id="orvGuideMark" aria-hidden="true">
-                                <svg viewBox="0 0 128 128" fill="none">
-                                    <g transform="rotate(38 64 64)">
-                                        <g class="orv-motion" stroke-width="12" stroke-linecap="round"
-                                            stroke-linejoin="round">
-                                            <path class="orv-ink"
-                                                d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837" />
-                                            <path class="orv-ice"
-                                                d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163" />
-                                        </g>
+                <div class="orv-intro">
+                    <div class="orv__head">
+                        <span class="orv__mark" id="orvGuideMark" aria-hidden="true">
+                            <svg viewBox="0 0 128 128" fill="none">
+                                <g transform="rotate(38 64 64)">
+                                    <g class="orv-motion" stroke-width="12" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <path class="orv-ink"
+                                            d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837" />
+                                        <path class="orv-ice"
+                                            d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163" />
                                     </g>
-                                </svg>
+                                </g>
+                            </svg>
+                        </span>
+                        <h2 class="orv__title" id="orvelisReadingTitle">Orvelis AI.<span>A second look.</span></h2>
+                    </div>
+                    <p class="orv-intro__sub">Watch Orvelis take one clip apart, live: what is said, what is claimed, what is missing, and what the sources say.</p>
+                </div>
+
+                <div class="orv-live" id="orvLive" data-stage="-1">
+                    <!-- LEFT: the clip and what it says -->
+                    <div class="orv-live__clip">
+                        <div class="orv-live__video">
+                            <video muted loop playsinline preload="metadata" poster="assets/orvelis-volcano.webp" aria-hidden="true">
+                                <source src="https://uycrtobdewnscwazshcu.supabase.co/storage/v1/object/public/videos/editorial/hd-2026-11/008.mp4" type="video/mp4">
+                            </video>
+                            <span class="orv-live__scan" aria-hidden="true"></span>
+                            <span class="orv-live__framebox" aria-hidden="true"><i></i><i></i><i></i><i></i><b>Frame 0:14 · active fountain</b></span>
+                            <span class="orv-live__creator">@maya.geo</span>
+                            <span class="orv-live__time" id="orvLiveTime">0:00 / 0:31</span>
+                            <span class="orv-live__bar" aria-hidden="true"><i id="orvLiveBar"></i><em data-m="claim" style="--t: 29%;"></em><em data-m="missing" style="--t: 45%;"></em><em data-m="context" style="--t: 61%;"></em></span>
+                        </div>
+                        <div class="orv-live__transcript">
+                            <span class="orv-live__label">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+                                What the clip says
                             </span>
-                            <h2 class="orv__title" id="orvelisReadingTitle">Orvelis AI.<span>A second look.</span></h2>
+                            <p class="orv-live__text" id="orvLiveText">Satellites show the ground near the north flank <span data-tag="claim">rose four centimeters</span>. <span data-tag="missing">That means magma is moving up.</span> <span data-tag="context">An eruption could be next.</span></p>
                         </div>
+                    </div>
 
-                        <p class="orv__lede">
-                            Built directly into every public clip on Datariot. <strong>Follow the four steps</strong> to
-                            see how Orvelis turns a sixty-second video into clear facts, missing context, and a
-                            structured reply.
-                        </p>
-
-                        <div class="orv__walk-bar">
-                            <span class="orv__walk-label" id="orvWalkStatus">Interactive Guide · Step 1 of 4</span>
-                            <div class="orv__walk-btns">
-                                <button class="orv__ctrl" id="orvWalkPlayPause" type="button" aria-pressed="false">
-                                    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                                        <rect x="3" y="2.5" width="3.5" height="11" rx="1" />
-                                        <rect x="9.5" y="2.5" width="3.5" height="11" rx="1" />
-                                    </svg>
-                                    <span>Pause</span>
-                                </button>
-                                <button class="orv__ctrl" id="orvWalkReplay" type="button">
-                                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                                        aria-hidden="true">
-                                        <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.8" />
-                                        <path d="M2.5 2.5v3.3h3.3" />
-                                    </svg>
-                                    <span>Replay</span>
-                                </button>
+                    <!-- RIGHT: Orvelis working -->
+                    <div class="orv-live__brain">
+                        <header class="orv-live__head">
+                            <span class="orv-live__glyph" aria-hidden="true">
+                                <svg viewBox="0 0 128 128" fill="none"><g transform="rotate(38 64 64)" stroke-width="13" stroke-linecap="round"><path stroke="#EEF3FC" d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837"/><path stroke="#8DB4E6" d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163"/></g></svg>
+                            </span>
+                            <div class="orv-live__who">
+                                <b>Orvelis</b>
+                                <span id="orvLiveStatus" aria-live="polite">Listening to audio &amp; reading frames…</span>
                             </div>
-                        </div>
+                            <button class="orv-live__replay" id="orvLiveReplay" type="button">
+                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.8"/><path d="M2.5 2.5v3.3h3.3"/></svg>
+                                Replay
+                            </button>
+                        </header>
 
-                        <ol class="orv__steps" role="tablist" aria-label="How to use Orvelis AI">
-                            <li class="orv__step-item" role="presentation">
-                                <button class="orv__step" type="button" role="tab" aria-selected="true"
-                                    aria-controls="orvGuideDevice" data-orv-step="0">
-                                    <span class="orv__step-num">1</span>
-                                    <span class="orv__step-body">
-                                        <strong>Open Orvelis on any public clip</strong>
-                                        <span>Tap the Orvelis mark beside the video controls (or “Unpack this clip” in
-                                            the feed) to pause at the exact second.</span>
-                                    </span>
-                                    <span class="orv__step-time">0:18</span>
-                                    <span class="orv__step-progress" aria-hidden="true"><i
-                                            class="orv__step-fill"></i></span>
-                                </button>
-                            </li>
-                            <li class="orv__step-item" role="presentation">
-                                <button class="orv__step" type="button" role="tab" aria-selected="false"
-                                    aria-controls="orvGuideDevice" data-orv-step="1">
-                                    <span class="orv__step-num">2</span>
-                                    <span class="orv__step-body">
-                                        <strong>Scan audio &amp; frames into a timeline</strong>
-                                        <span>Orvelis reads both visuals and speech to build a summary, key terms, and
-                                            timestamped moments synced to playback.</span>
-                                    </span>
-                                    <span class="orv__step-time">Summary</span>
-                                    <span class="orv__step-progress" aria-hidden="true"><i
-                                            class="orv__step-fill"></i></span>
-                                </button>
-                            </li>
-                            <li class="orv__step-item" role="presentation">
-                                <button class="orv__step" type="button" role="tab" aria-selected="false"
-                                    aria-controls="orvGuideDevice" data-orv-step="2">
-                                    <span class="orv__step-num">3</span>
-                                    <span class="orv__step-body">
-                                        <strong>Separate claims from missing context</strong>
-                                        <span>Switch to Claims to compare what the clip actually shows against what it
-                                            leaves out, then run Check sources.</span>
-                                    </span>
-                                    <span class="orv__step-time">Claims</span>
-                                    <span class="orv__step-progress" aria-hidden="true"><i
-                                            class="orv__step-fill"></i></span>
-                                </button>
-                            </li>
-                            <li class="orv__step-item" role="presentation">
-                                <button class="orv__step" type="button" role="tab" aria-selected="false"
-                                    aria-controls="orvGuideDevice" data-orv-step="3">
-                                    <span class="orv__step-num">4</span>
-                                    <span class="orv__step-body">
-                                        <strong>Ask at that second &amp; outline a 30s reply</strong>
-                                        <span>Open Ask to test trade-offs with Deep Think, or build a three-beat outline
-                                            before recording your own video reply.</span>
-                                    </span>
-                                    <span class="orv__step-time">Ask</span>
-                                    <span class="orv__step-progress" aria-hidden="true"><i
-                                            class="orv__step-fill"></i></span>
-                                </button>
-                            </li>
+                        <ol class="orv-live__stages" aria-hidden="true">
+                            <li data-s="0"><i></i>Listen &amp; watch</li>
+                            <li data-s="1"><i></i>Separate</li>
+                            <li data-s="2"><i></i>Check sources</li>
+                            <li data-s="3"><i></i>Answer</li>
                         </ol>
 
-                        <div class="orv__actions">
-                            <a class="orv__cta" href="https://datariot.xyz/ai" target="_blank"
-                                rel="noopener noreferrer">
-                                Open Orvelis in Datariot
-                                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                    stroke-width="1.7" aria-hidden="true">
-                                    <path d="m4 12 8-8M6 4h6v6" />
-                                </svg>
-                            </a>
-                            <a class="orv__link" href="https://docs.datariot.xyz/#orvelis" target="_blank"
-                                rel="noopener noreferrer">
-                                Read full guide in Docs
-                                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                    stroke-width="1.5" aria-hidden="true">
-                                    <path d="m4 12 8-8M6 4h6v6" />
-                                </svg>
-                            </a>
+                        <div class="orv-live__cards">
+                            <article class="orv-live__card is-claim" data-card="claim">
+                                <b>Claim</b>
+                                <p>The ground rose 4&nbsp;cm near the north flank.</p>
+                                <small>said at 0:09</small>
+                            </article>
+                            <article class="orv-live__card is-missing" data-card="missing">
+                                <b>Missing</b>
+                                <p>Uplift can also be water or gas pressure, and no time window is given.</p>
+                                <small>assumed at 0:14</small>
+                            </article>
+                            <article class="orv-live__card is-context" data-card="context">
+                                <b>Context</b>
+                                <p>Earthquakes and SO₂ gas are what turn uplift into an eruption warning.</p>
+                                <small>0:19 + frame 0:14</small>
+                            </article>
+                        </div>
+
+                        <ul class="orv-live__sources">
+                            <li><i></i><b>USGS Hawaiian Volcano Observatory</b><span>daily status &amp; alert level</span></li>
+                            <li><i></i><b>Sentinel-1 radar (InSAR)</b><span>ground deformation over time</span></li>
+                            <li><i></i><b>HVO seismic network</b><span>earthquake counts &amp; depth</span></li>
+                        </ul>
+
+                        <div class="orv-live__answer">
+                            <b id="orvLiveAnswerLabel">Orvelis answer</b>
+                            <p id="orvLiveAnswer" data-text="The 4 cm rise is real, but on its own it isn't a forecast. Check the time window, earthquakes and SO₂ before calling it an eruption warning."></p>
+                        </div>
+
+                        <div class="orv-live__ask" id="orvLiveAsk">
+                            <span>Ask about 0:18</span>
+                            <button type="button" data-a="Not from this clip alone. The official call is the USGS alert level for Kīlauea, updated daily. Start there, not with the 4 cm.">Is it dangerous right now?</button>
+                            <button type="button" data-a="Uplift that keeps going, plus a swarm of shallow earthquakes, plus a jump in SO₂ gas. One signal on its own is not enough.">What would confirm an eruption?</button>
+                            <button type="button" data-a="01 Hook · “4 cm sounds scary. Here's what it actually means.”&#10;02 Proof · Uplift can be magma, water or gas. Quakes and SO₂ tell them apart.&#10;03 Close · Check the HVO alert level before you share.">Outline a 30s reply</button>
                         </div>
                     </div>
+                </div>
+                <script>
+                    (function () {
+                        var root = document.getElementById('orvLive');
+                        if (!root) return;
+                        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                        var text = document.getElementById('orvLiveText');
+                        var status = document.getElementById('orvLiveStatus');
+                        var timeEl = document.getElementById('orvLiveTime');
+                        var bar = document.getElementById('orvLiveBar');
+                        var answer = document.getElementById('orvLiveAnswer');
+                        var answerLabel = document.getElementById('orvLiveAnswerLabel');
+                        var askBox = document.getElementById('orvLiveAsk');
+                        var askBtns = askBox ? [].slice.call(askBox.querySelectorAll('button')) : [];
+                        var video = root.querySelector('video');
+                        var sources = [].slice.call(root.querySelectorAll('.orv-live__sources li'));
+                        var STATUS = ['Listening to audio & reading frames…', 'Separating claims from what is missing…', 'Checking sources…', 'Answer ready'];
 
-                    <!-- Right: Clean Datariot App Preview -->
-                    <div class="orv__stage" id="orvStage">
-                        <div class="orv__rig" id="orvRig">
-                            <div class="orv__device" id="orvGuideDevice">
-                                <div class="orv__screen">
-                                    <!-- Real Kīlauea Volcano Footage Frame -->
-                                    <div class="orv__clip-media" aria-hidden="true">
-                                        <img src="assets/orvelis-volcano.webp" alt="" width="720" height="400"
-                                            loading="lazy" decoding="async">
-                                    </div>
-                                    <div class="orv__clip-scrim" aria-hidden="true"></div>
+                        // split the transcript into word spans, keeping tagged phrases
+                        var words = [];
+                        (function split(node, tag, phrase) {
+                            [].slice.call(node.childNodes).forEach(function (n) {
+                                if (n.nodeType === 3) {
+                                    var frag = document.createDocumentFragment();
+                                    n.textContent.split(/(\s+)/).forEach(function (part) {
+                                        if (!part) return;
+                                        if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+                                        var w = document.createElement('span');
+                                        w.className = 'orv-live__w';
+                                        w.textContent = part;
+                                        words.push({ el: w, tag: tag, phrase: phrase });
+                                        frag.appendChild(w);
+                                    });
+                                    node.replaceChild(frag, n);
+                                } else if (n.nodeType === 1) {
+                                    n.classList.add('orv-live__phrase');
+                                    split(n, n.getAttribute('data-tag'), n);
+                                }
+                            });
+                        })(text, null, null);
 
-                                    <header class="orv__app-top">
-                                        <div class="orv__app-tabs" aria-hidden="true">
-                                            <span>ARENA</span>
-                                            <b>FEED</b>
-                                            <span>CIRCLE</span>
-                                        </div>
-                                        <span class="orv__clip-timer" id="orvClipTimer">0:18 / 0:42</span>
-                                    </header>
+                        var timers = [], running = false, inView = false, started = false;
+                        function at(ms, fn) { timers.push(setTimeout(fn, ms)); }
+                        function clear() { timers.forEach(clearTimeout); timers = []; }
+                        function fmt(s) { s = Math.round(s); return '0:' + (s < 10 ? '0' : '') + s; }
+                        function setStage(i) {
+                            root.setAttribute('data-stage', i);
+                            if (status) status.textContent = STATUS[i] || '';
+                        }
+                        function setClip(sec) {
+                            if (timeEl) timeEl.textContent = fmt(sec) + ' / 0:31';
+                            if (bar) bar.style.transform = 'scaleX(' + (sec / 31) + ')';
+                        }
+                        function type(el, full, delay, speed) {
+                            el.textContent = '';
+                            for (var c = 1; c <= full.length; c++) {
+                                (function (c) { at(delay + c * speed, function () { el.textContent = full.slice(0, c); }); })(c);
+                            }
+                            return delay + full.length * speed;
+                        }
+                        function ask(i, auto) {
+                            var btn = askBtns[i];
+                            if (!btn || !answer) return 0;
+                            askBtns.forEach(function (b) { b.classList.remove('is-active', 'is-tap'); });
+                            btn.classList.add('is-active');
+                            if (auto) btn.classList.add('is-tap');
+                            root.classList.add('is-asking');
+                            setStage(3);
+                            if (status) status.textContent = 'Thinking about 0:18…';
+                            if (answerLabel) answerLabel.textContent = 'You asked · ' + btn.textContent;
+                            answer.textContent = '';
+                            var d = type(answer, btn.getAttribute('data-a'), 700, reduce ? 0 : 22);
+                            at(d, function () { if (status) status.textContent = 'Answer ready'; root.classList.remove('is-asking'); });
+                            return d;
+                        }
+                        function fly(phrase, card) {
+                            var mark = root.querySelector('[data-m="' + phrase.getAttribute('data-tag') + '"]');
+                            if (mark) mark.classList.add('is-on');
+                            card.classList.add('is-in');
+                            if (reduce || !phrase.animate) return;
+                            var a = phrase.getBoundingClientRect(), b = card.getBoundingClientRect();
+                            if (!a.width || !b.width) return;
+                            var chip = document.createElement('span');
+                            chip.className = 'orv-live__fly is-' + phrase.getAttribute('data-tag');
+                            chip.textContent = phrase.textContent;
+                            chip.style.left = a.left + 'px';
+                            chip.style.top = a.top + 'px';
+                            document.body.appendChild(chip);
+                            var dx = b.left + 12 - a.left, dy = b.top + 30 - a.top;
+                            card.classList.add('is-waiting');
+                            chip.animate([
+                                { transform: 'translate(0,0) scale(1)', opacity: 1 },
+                                { transform: 'translate(' + dx * .5 + 'px,' + (dy * .5 - 40) + 'px) scale(1.08)', opacity: 1, offset: .5 },
+                                { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.85)', opacity: 0 }
+                            ], { duration: 850, easing: 'cubic-bezier(.5,0,.2,1)' }).onfinish = function () {
+                                chip.remove();
+                                card.classList.remove('is-waiting');
+                                card.classList.add('is-pop');
+                            };
+                        }
+                        function reset() {
+                            clear();
+                            setStage(-1);
+                            setClip(0);
+                            words.forEach(function (w) { w.el.classList.remove('is-said'); });
+                            [].slice.call(root.querySelectorAll('.is-caught, .is-in, .is-pop, .is-done, .is-checking')).forEach(function (el) {
+                                el.classList.remove('is-caught', 'is-in', 'is-pop', 'is-done', 'is-checking');
+                            });
+                            root.classList.remove('is-frame', 'can-ask', 'is-asking');
+                            [].slice.call(root.querySelectorAll('[data-m]')).forEach(function (m) { m.classList.remove('is-on'); });
+                            askBtns.forEach(function (b) { b.classList.remove('is-active', 'is-tap'); });
+                            if (answerLabel) answerLabel.textContent = 'Orvelis answer';
+                            if (answer) answer.textContent = '';
+                        }
+                        function showAll() {
+                            setStage(3); setClip(22);
+                            words.forEach(function (w) { w.el.classList.add('is-said'); });
+                            [].slice.call(root.querySelectorAll('.orv-live__phrase')).forEach(function (p) { p.classList.add('is-caught'); });
+                            [].slice.call(root.querySelectorAll('.orv-live__card')).forEach(function (c) { c.classList.add('is-in'); });
+                            sources.forEach(function (s) { s.classList.add('is-done'); });
+                            root.classList.add('is-frame', 'can-ask');
+                            [].slice.call(root.querySelectorAll('[data-m]')).forEach(function (m) { m.classList.add('is-on'); });
+                            if (answer) answer.textContent = answer.getAttribute('data-text');
+                        }
+                        function run() {
+                            reset();
+                            running = true;
+                            if (reduce) { showAll(); return; }
+                            setStage(0);
+                            var step = 270, t = 400, seenStage1 = false;
+                            words.forEach(function (w, i) {
+                                at(t, function () {
+                                    w.el.classList.add('is-said');
+                                    setClip(Math.min(22, (i + 1) * 22 / words.length));
+                                    var last = w.phrase && (i === words.length - 1 || words[i + 1].phrase !== w.phrase);
+                                    if (last) {
+                                        w.phrase.classList.add('is-caught');
+                                        if (!seenStage1) { seenStage1 = true; setStage(1); }
+                                        fly(w.phrase, root.querySelector('[data-card="' + w.tag + '"]'));
+                                    }
+                                });
+                                t += step + (/[.,]$/.test(w.el.textContent) ? 260 : 0);
+                            });
+                            at(Math.round(t * .55), function () { root.classList.add('is-frame'); });
+                            t += 900;
+                            at(t, function () { setStage(2); });
+                            sources.forEach(function (s, k) {
+                                at(t + k * 650, function () { s.classList.add('is-checking'); });
+                                at(t + k * 650 + 600, function () { s.classList.remove('is-checking'); s.classList.add('is-done'); });
+                            });
+                            t += sources.length * 650 + 500;
+                            at(t, function () { setStage(3); });
+                            t = type(answer, answer.getAttribute('data-text'), t, 24);
+                            at(t + 600, function () { root.classList.add('can-ask'); });
+                            // show the Ask feature: Orvelis taps the first question itself
+                            at(t + 2600, function () {
+                                var d = ask(0, true);
+                                at(d + 6500, function () { if (inView) run(); else { running = false; } });
+                            });
+                        }
+                        var replay = document.getElementById('orvLiveReplay');
+                        if (replay) replay.addEventListener('click', run);
+                        askBtns.forEach(function (b, i) {
+                            b.addEventListener('click', function () {
+                                clear();
+                                running = true;
+                                root.classList.add('can-ask');
+                                ask(i, false);
+                            });
+                        });
 
-                                    <div class="orv__clip-hud">
-                                        <div>
-                                            <div class="orv__creator">
-                                                <span class="orv__creator-dot" aria-hidden="true">M</span>
-                                                <span>@maya.geo</span>
-                                            </div>
-                                            <p class="orv__clip-title">The ground around a volcano is rising. Is an
-                                                eruption next?</p>
-                                            <div class="orv__clip-track" aria-hidden="true"><i
-                                                    id="orvClipTrackFill"></i></div>
-                                        </div>
-
-                                        <div class="orv__player-rail">
-                                            <span class="orv__rail-icon" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                                    stroke-width="1.8">
-                                                    <path
-                                                        d="M12 2.5c.8 5.2 3.3 7.7 8.5 8.5-5.2.8-7.7 3.3-8.5 8.5-.8-5.2-3.3-7.7-8.5-8.5 5.2-.8 7.7-3.3 8.5-8.5Z" />
-                                                </svg>
-                                            </span>
-                                            <span class="orv__rail-icon" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                                    stroke-width="1.8">
-                                                    <path
-                                                        d="M12 3.5c4.8 0 8.5 3.2 8.5 7.2s-3.7 7.2-8.5 7.2c-1 0-1.9-.1-2.8-.4L5 19.6l1.1-3.5c-1.6-1.3-2.6-3.2-2.6-5.4 0-4 3.7-7.2 8.5-7.2Z" />
-                                                </svg>
-                                            </span>
-                                            <button class="orv__orvelis-btn" id="orvPlayerTrigger" type="button"
-                                                aria-label="Open Orvelis analysis sheet">
-                                                <svg viewBox="0 0 128 128" fill="none" aria-hidden="true">
-                                                    <g transform="rotate(38 64 64)" stroke-width="13"
-                                                        stroke-linecap="round">
-                                                        <path stroke="#EEF3FC"
-                                                            d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837" />
-                                                        <path stroke="#8DB4E6"
-                                                            d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163" />
-                                                    </g>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <!-- Real DeepDiveModal Orvelis Sheet -->
-                                    <article class="orv__sheet" id="orvSheet"
-                                        aria-label="Orvelis clip analysis preview">
-                                        <div class="orv__sheet-grip" aria-hidden="true"></div>
-                                        <header class="orv__sheet-head">
-                                            <svg class="orv__sheet-mark" id="orvSheetMark" viewBox="0 0 128 128"
-                                                fill="none" aria-hidden="true">
-                                                <g transform="rotate(38 64 64)">
-                                                    <g class="orv-motion" stroke-width="13" stroke-linecap="round">
-                                                        <path class="orv-ink"
-                                                            d="M 57.9223 108.3163 A 35 45 0 0 1 57.9223 19.6837" />
-                                                        <path class="orv-ice"
-                                                            d="M 70.0777 19.6837 A 35 45 0 0 1 70.0777 108.3163" />
-                                                    </g>
-                                                </g>
-                                            </svg>
-                                            <div class="orv__sheet-meta">
-                                                <b>Orvelis</b>
-                                                <span id="orvSheetSub">Volcano ground uplift · 0:18</span>
-                                            </div>
-                                            <button class="orv__sheet-close" id="orvSheetClose" type="button"
-                                                aria-label="Close Orvelis sheet">
-                                                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                                    stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                                                    <path d="M4 4l8 8M12 4l-8 8" />
-                                                </svg>
-                                            </button>
-                                        </header>
-
-                                        <nav class="orv__sheet-tabs" role="tablist" aria-label="Orvelis analysis tabs"
-                                            style="--tab-i: 0;">
-                                            <span class="orv__sheet-tab-bg" aria-hidden="true"></span>
-                                            <button class="orv__sheet-tab" type="button" role="tab" aria-selected="true"
-                                                data-orv-sheet-tab="0">Summary</button>
-                                            <button class="orv__sheet-tab" type="button" role="tab"
-                                                aria-selected="false" data-orv-sheet-tab="1">Claims</button>
-                                            <button class="orv__sheet-tab" type="button" role="tab"
-                                                aria-selected="false" data-orv-sheet-tab="2">Ask</button>
-                                        </nav>
-
-                                        <div class="orv__sheet-body">
-                                            <!-- Pane 0: Summary + Synced Timeline -->
-                                            <section class="orv__pane" id="orvPaneSummary" data-orv-pane="0">
-                                                <div class="orv__scan-status" id="orvScanStatus" hidden>
-                                                    <span>Listening to audio &amp; reading frames…</span>
-                                                </div>
-                                                <div class="orv__scan-bar" id="orvScanBar" hidden></div>
-
-                                                <div class="orv__stagger" style="transition-delay: 0ms;">
-                                                    <span class="orv__kicker">Summary</span>
-                                                    <p class="orv__summary-copy">Ground swelling around a volcano can
-                                                        show magma moving below, yet satellites cannot tell magma from
-                                                        water pressure on their own.</p>
-                                                </div>
-
-                                                <div class="orv__takeaway orv__stagger" style="transition-delay: 55ms;">
-                                                    <span class="orv__kicker">Key takeaway</span>
-                                                    Check the time window plus seismic &amp; SO₂ gas signals before
-                                                    calling it an eruption warning.
-                                                </div>
-
-                                                <ul class="orv__timeline orv__stagger" style="transition-delay: 110ms;"
-                                                    aria-label="Timestamped moments">
-                                                    <li><button class="orv__moment-btn" type="button"
-                                                            aria-pressed="false"
-                                                            data-orv-seek="0"><b>0:06</b><span>Concept · Radar passes
-                                                                spot mm uplift</span></button></li>
-                                                    <li><button class="orv__moment-btn" type="button"
-                                                            aria-pressed="true" data-orv-seek="1"><b>0:18</b><span>Claim
-                                                                · 4 cm rise near north flank</span></button></li>
-                                                    <li><button class="orv__moment-btn" type="button"
-                                                            aria-pressed="false"
-                                                            data-orv-seek="2"><b>0:29</b><span>Context · Overnight vs.
-                                                                one-year rate</span></button></li>
-                                                </ul>
-                                            </section>
-
-                                            <!-- Pane 1: Claims & Grounded Sources -->
-                                            <section class="orv__pane" id="orvPaneClaims" data-orv-pane="1" hidden>
-                                                <span class="orv__verdict">
-                                                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                                        stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-                                                        <circle cx="8" cy="8" r="6.2" />
-                                                        <path d="M8 5v3.4M8 10.8h.01" />
-                                                    </svg>
-                                                    Needs external context
-                                                </span>
-
-                                                <div class="orv__claim-row">
-                                                    <span class="orv__kicker">Main claim</span>
-                                                    <p>Rising ground near the crater means magma is pushing upward
-                                                        toward an eruption.</p>
-                                                </div>
-
-                                                <div class="orv__claim-row">
-                                                    <span class="orv__kicker">Evidence in clip</span>
-                                                    <p>Time-lapse radar interferogram showing 4 cm of uplift on the
-                                                        north flank.</p>
-                                                </div>
-
-                                                <div class="orv__claim-row">
-                                                    <span class="orv__kicker">Missing context</span>
-                                                    <p>4 cm overnight differs from 4 cm over a year; earthquake swarms
-                                                        &amp; SO₂ gas levels are omitted.</p>
-                                                </div>
-
-                                                <div class="orv__source-links">
-                                                    <span class="orv__kicker">Check sources</span>
-                                                    <a class="orv__source-link" href="https://www.usgs.gov/programs/VHP"
-                                                        target="_blank" rel="noopener noreferrer">
-                                                        <span>USGS Volcano Deformation</span>
-                                                        <span class="orv__source-host">usgs.gov
-                                                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                                                stroke-width="1.7" aria-hidden="true">
-                                                                <path d="m4 12 8-8M6 4h6v6" />
-                                                            </svg>
-                                                        </span>
-                                                    </a>
-                                                    <a class="orv__source-link" href="https://volcano.si.edu/"
-                                                        target="_blank" rel="noopener noreferrer">
-                                                        <span>Smithsonian Volcanism Program</span>
-                                                        <span class="orv__source-host">volcano.si.edu
-                                                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                                                stroke-width="1.7" aria-hidden="true">
-                                                                <path d="m4 12 8-8M6 4h6v6" />
-                                                            </svg>
-                                                        </span>
-                                                    </a>
-                                                </div>
-                                            </section>
-
-                                            <!-- Pane 2: Ask + Deep Think + 30s Reply Outline -->
-                                            <section class="orv__pane" id="orvPaneAsk" data-orv-pane="2" hidden>
-                                                <p class="orv__chat-user" id="orvAskPrompt">Does 4 cm of uplift mean an
-                                                    eruption is next?</p>
-
-                                                <div class="orv__deep-row">
-                                                    <span class="orv__kicker" style="margin:0;">Orvelis · 0:18</span>
-                                                    <button class="orv__deep-btn" id="orvDeepToggle" type="button"
-                                                        aria-pressed="false">Deep Think: Off</button>
-                                                </div>
-
-                                                <p class="orv__summary-copy" id="orvAskAnswer">Uplift shows pressure
-                                                    changing underground, not whether magma will breach the surface.
-                                                    Compare uplift speed with gas and quake monitoring.</p>
-
-                                                <ul class="orv__reply-list" aria-label="30-second video reply outline">
-                                                    <li><b>01 Hook</b><span>Uplift alone isn’t an alarm bell.</span>
-                                                    </li>
-                                                    <li><b>02 Proof</b><span>Compare speed against seismic &amp; SO₂
-                                                            data.</span></li>
-                                                    <li><b>03 Close</b><span>Always ask for the time window
-                                                            first.</span></li>
-                                                </ul>
-                                            </section>
-                                        </div>
-                                    </article>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                        if ('IntersectionObserver' in window) {
+                            new IntersectionObserver(function (entries) {
+                                inView = entries[0].isIntersecting;
+                                if (inView) {
+                                    if (!started || !running) { started = true; run(); }
+                                    if (video && !reduce) { var p = video.play(); if (p && p.catch) p.catch(function () { }); }
+                                } else if (video) { video.pause(); }
+                            }, { threshold: 0.35 }).observe(root);
+                        } else { run(); }
+                    })();
+                </script>
+                <div class="orv__actions">
+                    <a class="orv__cta" href="https://datariot.xyz/ai" target="_blank"
+                        rel="noopener noreferrer">
+                        Open Orvelis in Datariot
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                            stroke-width="1.7" aria-hidden="true">
+                            <path d="m4 12 8-8M6 4h6v6" />
+                        </svg>
+                    </a>
+                    <a class="orv__link" href="https://docs.datariot.xyz/#orvelis" target="_blank"
+                        rel="noopener noreferrer">
+                        Read full guide in Docs
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                            stroke-width="1.5" aria-hidden="true">
+                            <path d="m4 12 8-8M6 4h6v6" />
+                        </svg>
+                    </a>
                 </div>
             </div>
 
