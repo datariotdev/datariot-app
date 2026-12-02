@@ -7392,27 +7392,6 @@
                     transition: transform .3s linear;
                 }
 
-                /* Orvelis reading the frames */
-                #ai-core .orv-live__scan {
-                    position: absolute;
-                    z-index: 1;
-                    left: 0;
-                    right: 0;
-                    top: 0;
-                    height: 40%;
-                    background: linear-gradient(180deg, transparent, rgba(216, 231, 250, .18) 80%, rgba(216, 231, 250, .8) 99%, transparent);
-                    opacity: 0;
-                    pointer-events: none;
-                }
-
-                #ai-core .orv-live[data-stage="0"] .orv-live__scan,
-                #ai-core .orv-live[data-stage="1"] .orv-live__scan { animation: orv-live-scan 2.2s cubic-bezier(.5, 0, .5, 1) infinite; }
-
-                @keyframes orv-live-scan {
-                    from { opacity: 1; transform: translateY(-100%); }
-                    to   { opacity: 1; transform: translateY(250%); }
-                }
-
                 #ai-core .orv-live__framebox {
                     position: absolute;
                     z-index: 2;
@@ -7797,7 +7776,6 @@
                 }
 
                 @media (prefers-reduced-motion: reduce) {
-                    #ai-core .orv-live__scan,
                     #ai-core .orv-live__glyph svg,
                     #ai-core .orv-live__stages i::after,
                     #ai-core .orv-live__card { animation: none !important; }
@@ -8009,7 +7987,6 @@
                             <video muted loop playsinline preload="metadata" poster="assets/orvelis-volcano.webp" aria-hidden="true">
                                 <source src="https://uycrtobdewnscwazshcu.supabase.co/storage/v1/object/public/videos/editorial/hd-2026-11/008.mp4" type="video/mp4">
                             </video>
-                            <span class="orv-live__scan" aria-hidden="true"></span>
                             <span class="orv-live__framebox" aria-hidden="true"><i></i><i></i><i></i><i></i><b>Frame 0:14 · active fountain</b></span>
                             <span class="orv-live__creator">@maya.geo</span>
                             <span class="orv-live__time" id="orvLiveTime">0:00 / 0:31</span>
