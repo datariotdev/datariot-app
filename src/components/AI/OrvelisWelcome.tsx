@@ -1,4 +1,4 @@
-import React, { useState, type ReactNode } from 'react';
+import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import type { SharedValue } from 'react-native-reanimated';
@@ -56,12 +56,13 @@ export function OrvelisGuide({ dark }: { dark: boolean }) {
 }
 
 type Props = {
-  dark: boolean; compact: boolean; composer: ReactNode; arrival: SharedValue<number>;
+  dark: boolean; compact: boolean; arrival: SharedValue<number>;
+  showInlineGuide?: boolean;
   onChoosePrompt: (prompt: string) => void; onExploreFeed: () => void; onShowGuide: () => void;
 };
 
 /** Examples fill an editable draft. Only Send starts a request. */
-export function OrvelisWelcome({ dark, compact, composer, arrival, onChoosePrompt, onExploreFeed, onShowGuide }: Props) {
+export function OrvelisWelcome({ dark, compact, arrival, showInlineGuide = true, onChoosePrompt, onExploreFeed, onShowGuide }: Props) {
   const [width, setWidth] = useState(0);
   const [hovered, setHovered] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(true);
@@ -86,7 +87,6 @@ export function OrvelisWelcome({ dark, compact, composer, arrival, onChoosePromp
           </View>
         )}
       </View>
-      {composer}
       {!compact && <>
         <View style={styles.sectionHeading}>
           <Text style={[styles.sectionTitle, { color: c.ink }]}>Follow a thought</Text>
@@ -122,13 +122,15 @@ export function OrvelisWelcome({ dark, compact, composer, arrival, onChoosePromp
             <Text style={[styles.feedButtonText, { color: c.ink }]}>Find a clip</Text><Feather name="arrow-right" size={16} color={c.accent} />
           </Pressable>
         </View>
-        <View style={[styles.guide, { borderColor: c.border }]}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: guideOpen }} onPress={() => setGuideOpen(value => !value)} style={({ pressed }) => [styles.guideToggle, { opacity: pressed ? .65 : 1 }]}>
-            <View style={styles.guideHeading}><Feather name="book-open" size={18} color={c.accent} /><Text style={[styles.guideTitle, { color: c.ink }]}>Your 30-second guide</Text></View>
-            <Feather name={guideOpen ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
-          </Pressable>
-          {guideOpen && <OrvelisGuide dark={dark} />}
-        </View>
+        {showInlineGuide && (
+          <View style={[styles.guide, { borderColor: c.border }]}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: guideOpen }} onPress={() => setGuideOpen(value => !value)} style={({ pressed }) => [styles.guideToggle, { opacity: pressed ? .65 : 1 }]}>
+              <View style={styles.guideHeading}><Feather name="book-open" size={18} color={c.accent} /><Text style={[styles.guideTitle, { color: c.ink }]}>How to use Orvelis</Text></View>
+              <Feather name={guideOpen ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
+            </Pressable>
+            {guideOpen && <OrvelisGuide dark={dark} />}
+          </View>
+        )}
         <Text style={[styles.footer, { color: c.muted }]}>One good question can take you somewhere new.</Text>
       </>}
     </View>

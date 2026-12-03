@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { cancelAnimation, Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { OrvelisGuide, OrvelisWelcome } from '../../components/AI/OrvelisWelcome';
+import { OrvelisResponseCard } from '../../components/AI/OrvelisResponseCard';
 import { OrvelisMark } from '../../components/UI/OrvelisMark';
 import { useTheme } from '../../components/Theme/ThemeProvider';
 import { chatWithAI, orvelisErrorMessage } from '../../lib/ai/client';
@@ -105,7 +106,8 @@ export default function AIScreen() {
   }, []);
 
   const bottomTabHeight = 52 + Math.max(insets.bottom, 8);
-  const bottomComposerMargin = Platform.OS === 'web' && width > 768 ? 24 : keyboardOpen ? 8 : bottomTabHeight + 8;
+  const wide = width >= 900;
+  const bottomComposerMargin = Platform.OS === 'web' && width > 768 ? 16 : keyboardOpen ? 8 : bottomTabHeight + 8;
 
   const newChat = useCallback(() => {
     if (messages.length) setHistory(prev => [messages, ...prev]);
@@ -144,7 +146,7 @@ export default function AIScreen() {
     welcomeScroll.current?.scrollTo({ y: 0, animated: true });
   };
   const composer = (
-    <Animated.View style={[styles.composer, { backgroundColor: surface, borderColor: inputFocused ? ICE : border, shadowOpacity: inputFocused ? 0.14 : 0.06, marginHorizontal: isWelcome ? 0 : 18 }, composerMotion]}>
+    <Animated.View style={[styles.composer, { backgroundColor: surface, borderColor: inputFocused ? ICE : border, shadowOpacity: inputFocused ? 0.14 : 0.06 }, composerMotion]}>
       {article && <View style={[styles.context, { backgroundColor: dark ? '#202A38' : '#EEF4FB' }]}>
         <Feather name="file-text" size={14} color={ICE} />
         <Text numberOfLines={1} style={[styles.contextText, { color: ink }]}>Discussing: {article.title}</Text>
@@ -190,54 +192,77 @@ export default function AIScreen() {
           </View>
         </View>
 
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={[styles.body, { paddingBottom: isWelcome ? 0 : bottomComposerMargin }]}>
-          {showHistory ? (
-            <FlatList
-              style={styles.body}
-              data={history}
-              keyExtractor={(_, i) => String(i)}
-              contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 20 }}
-              ListHeaderComponent={<Text style={[styles.sectionTitle, { color: muted }]}>RECENT CONVERSATIONS</Text>}
-              ListEmptyComponent={<Text style={{ color: muted, marginTop: 24 }}>Your conversations will appear here.</Text>}
-              renderItem={({ item, index }) => (
-                <TouchableOpacity style={[styles.historyRow, { borderBottomColor: border }]} onPress={() => { if (messages.length) setHistory(prev => [messages, ...prev.filter((_, i) => i !== index)]); else setHistory(prev => prev.filter((_, i) => i !== index)); setMessages(item); setShowHistory(false); }}>
-                  <Feather name="message-circle" size={17} color={ICE} />
-                  <Text numberOfLines={1} style={{ color: ink, flex: 1, fontSize: 14 }}>{item.find(m => m.role === 'user')?.content ?? 'Conversation'}</Text>
-                  <Feather name="chevron-right" size={16} color={muted} />
-                </TouchableOpacity>
-              )}
-            />
-          ) : isWelcome ? (
-            <ScrollView ref={welcomeScroll} style={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-              contentContainerStyle={[styles.welcomeContent, { paddingBottom: bottomComposerMargin + 18 }]}>
-              <Animated.View style={welcomeMotion}>
-                <OrvelisWelcome dark={dark} compact={keyboardOpen} composer={composer} arrival={arrival}
-                  onChoosePrompt={choosePrompt} onExploreFeed={() => router.push('/')} onShowGuide={() => setShowGuide(true)} />
-              </Animated.View>
-            </ScrollView>
-          ) : (
-            <FlatList ref={list} style={styles.body} data={messages} keyExtractor={m => m.id} contentContainerStyle={styles.chatList}
-              onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
-              renderItem={({ item }) => (
-                <View style={[styles.message, item.role === 'user' ? { alignSelf: 'flex-end', backgroundColor: dark ? '#263447' : '#EDF3FA', borderRadius: 18, padding: 13, maxWidth: '87%' } : { alignSelf: 'stretch' }]}>
-                  {item.role === 'assistant' && <View style={styles.assistantLabel}><OrvelisMark size={18} color={ICE} /><Text style={{ color: muted, fontSize: 11, fontWeight: '600', letterSpacing: 1 }}>ORVELIS</Text></View>}
-                  <Text selectable style={{ color: ink, fontSize: 14, lineHeight: 22 }}>{item.content}</Text>
-                </View>
-              )}
-              ListFooterComponent={loading ? <View accessibilityRole="progressbar" accessibilityLabel="Orvelis is thinking" style={styles.thinking}><OrvelisMark size={18} thinking color={ICE} /><Text style={{ color: muted, fontSize: 12 }}>{deepThink ? 'Looking a little deeper…' : 'Thinking it through…'}</Text></View> : undefined}
-            />
-          )}
+        <View style={[styles.workspace, wide && styles.workspaceWide]}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={[styles.mainCol, { paddingBottom: showHistory ? 0 : bottomComposerMargin }]}>
+            {showHistory ? (
+              <FlatList
+                style={styles.body}
+                data={history}
+                keyExtractor={(_, i) => String(i)}
+                contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 20 }}
+                ListHeaderComponent={<Text style={[styles.sectionTitle, { color: muted }]}>RECENT CONVERSATIONS</Text>}
+                ListEmptyComponent={<Text style={{ color: muted, marginTop: 24 }}>Your conversations will appear here.</Text>}
+                renderItem={({ item, index }) => (
+                  <TouchableOpacity style={[styles.historyRow, { borderBottomColor: border }]} onPress={() => { if (messages.length) setHistory(prev => [messages, ...prev.filter((_, i) => i !== index)]); else setHistory(prev => prev.filter((_, i) => i !== index)); setMessages(item); setShowHistory(false); }}>
+                    <Feather name="message-circle" size={17} color={ICE} />
+                    <Text numberOfLines={1} style={{ color: ink, flex: 1, fontSize: 14 }}>{item.find(m => m.role === 'user')?.content ?? 'Conversation'}</Text>
+                    <Feather name="chevron-right" size={16} color={muted} />
+                  </TouchableOpacity>
+                )}
+              />
+            ) : isWelcome ? (
+              <ScrollView ref={welcomeScroll} style={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+                contentContainerStyle={styles.welcomeContent}>
+                <Animated.View style={welcomeMotion}>
+                  <OrvelisWelcome dark={dark} compact={keyboardOpen} arrival={arrival} showInlineGuide={!wide}
+                    onChoosePrompt={choosePrompt} onExploreFeed={() => router.push('/')} onShowGuide={() => setShowGuide(true)} />
+                </Animated.View>
+              </ScrollView>
+            ) : (
+              <FlatList ref={list} style={styles.body} data={messages} keyExtractor={m => m.id} contentContainerStyle={styles.chatList}
+                onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+                renderItem={({ item, index }) => item.role === 'user' ? (
+                  <View style={[styles.message, { alignSelf: 'flex-end', backgroundColor: dark ? '#263447' : '#EDF3FA', borderRadius: 18, padding: 13, maxWidth: '87%' }]}>
+                    <Text selectable style={{ color: ink, fontSize: 14, lineHeight: 22 }}>{item.content}</Text>
+                  </View>
+                ) : (
+                  <View style={styles.message}>
+                    <OrvelisResponseCard
+                      content={item.content}
+                      error={item.error}
+                      dark={dark}
+                      showFollowUps={!loading && index === messages.length - 1 && !item.error}
+                      followUps={FOLLOW_UPS}
+                      onSelectFollowUp={choosePrompt}
+                    />
+                  </View>
+                )}
+                ListFooterComponent={loading ? <View accessibilityRole="progressbar" accessibilityLabel="Orvelis is thinking" style={styles.thinking}><OrvelisMark size={18} thinking color={ICE} /><Text style={{ color: muted, fontSize: 12 }}>{deepThink ? 'Looking a little deeper…' : 'Thinking it through…'}</Text></View> : undefined}
+              />
+            )}
 
-          {!isWelcome && !showHistory && <>
-            {!loading && messages[messages.length - 1]?.role === 'assistant' && !messages[messages.length - 1]?.error && <View style={styles.followUps}>
-              {FOLLOW_UPS.map(item => <TouchableOpacity key={item.label} accessibilityRole="button" onPress={() => choosePrompt(item.prompt)} style={[styles.followUp, { borderColor: border, backgroundColor: surface }]}>
-                <Text style={{ color: ink, fontSize: 11 }}>{item.label}</Text><Feather name="arrow-up-right" size={13} color={ICE} />
-              </TouchableOpacity>)}
-            </View>}
-            {composer}
-          </>}
-        </KeyboardAvoidingView>
+            {!showHistory && (
+              <View style={[styles.composerDock, { borderTopColor: border, backgroundColor: bg }]}>
+                {composer}
+              </View>
+            )}
+          </KeyboardAvoidingView>
+
+          {wide && !showHistory && (
+            <ScrollView
+              style={[styles.guideSidebar, { borderLeftColor: border, backgroundColor: surface }]}
+              contentContainerStyle={styles.guideSidebarContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.guideSidebarHead}>
+                <Feather name="book-open" size={16} color={ICE} />
+                <Text style={[styles.guideSidebarTitle, { color: ink }]}>How to use Orvelis</Text>
+              </View>
+              <OrvelisGuide dark={dark} />
+            </ScrollView>
+          )}
+        </View>
       </SafeAreaView>
       <Modal visible={showGuide} transparent animationType="fade" onRequestClose={() => setShowGuide(false)}>
         <View style={[styles.guideBackdrop, { paddingTop: Math.max(insets.top, 24), paddingBottom: Math.max(insets.bottom, 24) }]}>
@@ -263,8 +288,16 @@ const styles = StyleSheet.create({
   brandCaption: { fontSize: 10, letterSpacing: .2, marginTop: 1 },
   actions: { flexDirection: 'row', gap: 9, flexShrink: 0 },
   roundButton: { width: 41, height: 41, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  workspace: { flex: 1, minHeight: 0 },
+  workspaceWide: { flexDirection: 'row' },
+  mainCol: { flex: 1, minWidth: 0, minHeight: 0 },
   body: { flex: 1, minHeight: 0 },
-  welcomeContent: { paddingHorizontal: 22, paddingTop: 10 },
+  welcomeContent: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 22 },
+  composerDock: { borderTopWidth: 1, paddingTop: 10 },
+  guideSidebar: { width: 308, maxWidth: 308, borderLeftWidth: 1 },
+  guideSidebarContent: { padding: 20, gap: 14 },
+  guideSidebarHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  guideSidebarTitle: { fontFamily: 'Outfit_500Medium', fontSize: 17, letterSpacing: -0.3 },
   composerHint: { fontSize: 11, lineHeight: 17, marginTop: 10 },
   context: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: '100%', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 10 },
   contextText: { flexShrink: 1, fontSize: 12, fontWeight: '600' },
