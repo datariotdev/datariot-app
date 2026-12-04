@@ -25,11 +25,14 @@ export interface Post {
 
 export function usePosts(filterUserId?: string) {
     const { user } = useAuth();
+    const [fetchError, setFetchError] = useState(false);
     const [posts, setPosts] = useState<Post[]>([]);
     const [loading, setLoading] = useState(true);
 
     const fetchPosts = useCallback(async () => {
+        setFetchError(false);
         if (!supabase) {
+            setFetchError(true);
             setLoading(false);
             return;
         }
@@ -166,6 +169,7 @@ export function usePosts(filterUserId?: string) {
 
             setPosts(formattedPosts);
         } catch (error) {
+            setFetchError(true);
             console.error('Error fetching posts:', error);
         } finally {
             setLoading(false);
@@ -234,6 +238,7 @@ export function usePosts(filterUserId?: string) {
 
     return {
         posts,
+        fetchError,
         loading,
         refresh: fetchPosts,
         toggleLike,

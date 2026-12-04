@@ -194,7 +194,6 @@ const styles = StyleSheet.create({
     },
     categoryBadge: {
         backgroundColor: 'rgba(10, 15, 26, 0.65)',
-        backdropFilter: 'blur(8px)' as any,
         borderWidth: 1,
         borderColor: 'rgba(255, 255, 255, 0.14)',
         paddingHorizontal: 7,
@@ -210,7 +209,6 @@ const styles = StyleSheet.create({
     },
     durationBadge: {
         backgroundColor: 'rgba(0, 0, 0, 0.65)',
-        backdropFilter: 'blur(8px)' as any,
         borderWidth: 1,
         borderColor: 'rgba(255, 255, 255, 0.1)',
         paddingHorizontal: 6,
@@ -232,7 +230,6 @@ const styles = StyleSheet.create({
         height: 42,
         borderRadius: 21,
         backgroundColor: 'rgba(0, 0, 0, 0.55)',
-        backdropFilter: 'blur(10px)' as any,
         borderWidth: 1.5,
         borderColor: 'rgba(255, 255, 255, 0.35)',
         alignItems: 'center',
