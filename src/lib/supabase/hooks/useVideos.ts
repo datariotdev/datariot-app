@@ -23,6 +23,7 @@ export interface Video {
     isFollowing: boolean;
     thumbnailUrl?: string; // Optional thumbnail URL
     category?: string;
+    duration?: number;
     dnaRationale?: string;
     isHighSynergy?: boolean;
     dnaMatch?: number;
@@ -57,6 +58,7 @@ export function useVideos({ type, userId, searchQuery, hashtag, category, sort =
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [page, setPage] = useState(0);
+    const [fetchError, setFetchError] = useState<string | null>(null);
     const [hasMore, setHasMore] = useState(true);
 
     const formatVideo = useCallback((video: any, profile?: any, isLiked: boolean = false): Video => {
@@ -89,6 +91,7 @@ export function useVideos({ type, userId, searchQuery, hashtag, category, sort =
             isSaved: false,
             isFollowing: false,
             thumbnailUrl: video.thumbnail_url || video.thumbnail || `https://picsum.photos/seed/${video.id}/800/1200`,
+            duration: video.duration,
             category: video.category || null,
             dnaRationale: Math.random() > 0.5 ? "Matches your interest in Engineering & Dev" : "Popular in your local DNA community",
             isHighSynergy: (video.id.charCodeAt(0) % 10 < 7) || Math.random() > 0.3, // ~70-80% chance for synergy to ensure sections aren't empty
@@ -97,7 +100,9 @@ export function useVideos({ type, userId, searchQuery, hashtag, category, sort =
     }, []);
 
     const fetchVideos = useCallback(async (pageNum: number, isRefresh: boolean = false) => {
+        setFetchError(null);
         if (!supabase) {
+            setFetchError("Clip activity is unavailable.");
             setLoading(false);
             setRefreshing(false);
             return;
@@ -292,6 +297,7 @@ export function useVideos({ type, userId, searchQuery, hashtag, category, sort =
 
             setHasMore(videoData.length === 12);
         } catch (error) {
+            setFetchError('Could not load clips.');
             console.error('Error fetching videos:', error);
         } finally {
             setLoading(false);
@@ -390,6 +396,7 @@ export function useVideos({ type, userId, searchQuery, hashtag, category, sort =
         videos,
         loading,
         refreshing,
+        fetchError,
         hasMore,
         loadMore,
         refresh,
