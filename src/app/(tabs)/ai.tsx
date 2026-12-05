@@ -339,7 +339,7 @@ export default function AIScreen() {
           </KeyboardAvoidingView>
 
           {wide && !showHistory && (
-            <OrvelisClipStage clip={clip} analysis={analysis} analysisState={analysisState} selected={moment}
+            <OrvelisClipStage dark={dark} clip={clip} analysis={analysis} analysisState={analysisState} selected={moment}
               onSelectMoment={seconds => { setMoment(seconds); input.current?.focus(); }}
               onFindClip={() => router.push('/')} onClearClip={clearClip} onPickClip={id => router.setParams({ clip: id, t: undefined })} thinking={loading || analysisState === 'loading'} />
           )}
