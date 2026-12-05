@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, 
 import { Feather } from '@expo/vector-icons';
 import { OrvelisMark } from '../UI/OrvelisMark';
 import type { ClipAnalysis } from '../../lib/ai/client';
-import { clipStamp, type OrvelisClip } from '../../lib/ai/clipContext';
+import { clipStamp, loadRecentClips, type OrvelisClip } from '../../lib/ai/clipContext';
 
 const STAGE = '#0B0C11';
 const PANEL = '#14161E';
@@ -42,11 +42,12 @@ type Props = {
     onSelectMoment: (seconds: number) => void;
     onFindClip: () => void;
     onClearClip: () => void;
+    onPickClip: (id: string) => void;
     thinking?: boolean;
 };
 
 /** Dark "Orvelis is watching" panel: the clip, its moments on a timeline, and how to use Orvelis. */
-export function OrvelisClipStage({ clip, analysis, analysisState, selected, onSelectMoment, onFindClip, onClearClip, thinking }: Props) {
+export function OrvelisClipStage({ clip, analysis, analysisState, selected, onSelectMoment, onFindClip, onClearClip, onPickClip, thinking }: Props) {
     const videoRef = useRef<any>(null);
     const [now, setNow] = useState(0);
     const [length, setLength] = useState(0);
@@ -55,6 +56,13 @@ export function OrvelisClipStage({ clip, analysis, analysisState, selected, onSe
     const active = selected != null ? moments.findIndex(m => m.seconds === selected) : -1;
 
     useEffect(() => { setNow(0); setLength(0); }, [clip?.id]);
+    const [recent, setRecent] = useState<OrvelisClip[] | null>(null);
+    useEffect(() => {
+        if (clip || recent) return;
+        let alive = true;
+        loadRecentClips(4).then(list => { if (alive) setRecent(list); }).catch(() => { if (alive) setRecent([]); });
+        return () => { alive = false; };
+    }, [clip, recent]);
 
     const seek = (seconds: number) => {
         const v = videoRef.current;
@@ -153,11 +161,29 @@ export function OrvelisClipStage({ clip, analysis, analysisState, selected, onSe
                 </>
             ) : (
                 <View style={styles.empty}>
-                    <OrvelisMark size={54} color={INK} coreColor={ICE} />
-                    <Text style={styles.emptyTitle}>Bring a clip to the table.</Text>
-                    <Text style={styles.emptyText}>Open Orvelis on a clip and it watches along with you: it marks the moments that matter, checks the claims and answers questions about any second of it.</Text>
+                    <View style={styles.emptyHead}>
+                        <OrvelisMark size={34} color={INK} coreColor={ICE} />
+                        <Text style={styles.emptyKicker}>Watch together</Text>
+                    </View>
+                    <Text style={styles.emptyTitle}>Pick a clip.{'\n'}I'll watch it with you.</Text>
+                    <Text style={styles.emptyText}>I mark the moments that matter, check what it claims and answer questions about any second of it.</Text>
+                    {recent === null ? (
+                        <View style={styles.status}><ActivityIndicator size="small" color={ICE} /><Text style={styles.statusText}>Finding clips…</Text></View>
+                    ) : recent.length > 0 ? (
+                        <View style={styles.picks}>
+                            {recent.map(c => (
+                                <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`Watch ${c.title} with Orvelis`} onPress={() => onPickClip(c.id)}
+                                    style={({ hovered, pressed }: any) => [styles.pick, (hovered || pressed) && styles.pickOn]}>
+                                    <Image source={{ uri: c.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                                    <View style={styles.pickShade} />
+                                    <View style={styles.pickBadge}><MomentMark kind="claim" color={STAGE} size={7} /><Text style={styles.pickBadgeText}>Unpack</Text></View>
+                                    <Text numberOfLines={2} style={styles.pickTitle}>{c.title}</Text>
+                                </Pressable>
+                            ))}
+                        </View>
+                    ) : null}
                     <Pressable accessibilityRole="button" onPress={onFindClip} style={({ pressed }) => [styles.findClip, { opacity: pressed ? .7 : 1 }]}>
-                        <Text style={styles.findClipText}>Find a clip</Text>
+                        <Text style={styles.findClipText}>{recent?.length ? 'More clips in the feed' : 'Find a clip'}</Text>
                         <Feather name="arrow-right" size={15} color={STAGE} />
                     </Pressable>
                 </View>
@@ -215,10 +241,19 @@ const styles = StyleSheet.create({
     momentMeta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 3 },
     momentKind: { color: SUB, fontSize: 11.5, fontWeight: '600' },
     momentText: { color: INK, fontSize: 13, lineHeight: 18 },
-    empty: { alignItems: 'flex-start', gap: 12, paddingVertical: 18 },
-    emptyTitle: { color: INK, fontSize: 24, lineHeight: 28, fontWeight: '700', letterSpacing: -0.6, marginTop: 6 },
+    empty: { alignItems: 'stretch', gap: 12, paddingTop: 10 },
+    emptyHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    emptyKicker: { color: SUB, fontSize: 12.5, fontWeight: '600' },
+    emptyTitle: { color: INK, fontSize: 26, lineHeight: 30, fontWeight: '700', letterSpacing: -0.7, marginTop: 4 },
+    picks: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
+    pick: { width: '48%', aspectRatio: 4 / 5, overflow: 'hidden', backgroundColor: PANEL, borderWidth: 1, borderColor: LINE, justifyContent: 'flex-end', padding: 10 },
+    pickOn: { borderColor: ICE },
+    pickShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(11, 12, 17, 0.35)' },
+    pickBadge: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 7, paddingVertical: 4, backgroundColor: ICE },
+    pickBadgeText: { color: STAGE, fontSize: 11, fontWeight: '700' },
+    pickTitle: { color: INK, fontSize: 13, lineHeight: 17, fontWeight: '700' },
     emptyText: { color: '#C9D3E2', fontSize: 13.5, lineHeight: 20 },
-    findClip: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 16, backgroundColor: ICE },
+    findClip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 42, paddingHorizontal: 16, backgroundColor: ICE },
     findClipText: { color: STAGE, fontSize: 13.5, fontWeight: '700' },
     guide: { marginTop: 'auto', borderTopWidth: 1, borderTopColor: LINE, paddingTop: 14, gap: 12 },
     guideHead: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -227,10 +262,10 @@ const styles = StyleSheet.create({
     steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     step: { width: '47%', gap: 4 },
     stepTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-    stepNum: { width: 18, height: 18, backgroundColor: ICE, alignItems: 'center', justifyContent: 'center' },
-    stepNumText: { color: STAGE, fontSize: 10.5, fontWeight: '700' },
+    stepNum: { width: 20, height: 20, backgroundColor: ICE, alignItems: 'center', justifyContent: 'center' },
+    stepNumText: { color: STAGE, fontSize: 11, fontWeight: '700' },
     stepTitle: { color: INK, fontSize: 12.5, fontWeight: '700' },
-    stepText: { color: '#C9D3E2', fontSize: 11.5, lineHeight: 16 },
+    stepText: { color: '#C9D3E2', fontSize: 12, lineHeight: 17 },
     note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
     noteDot: { width: 6, height: 6, marginTop: 5, backgroundColor: SUB },
     noteText: { flex: 1, color: SUB, fontSize: 11.5, lineHeight: 16 },

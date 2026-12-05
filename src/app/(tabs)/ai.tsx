@@ -232,8 +232,8 @@ export default function AIScreen() {
           <Feather name="sliders" size={15} color={deepThink ? ICE : ink} />
           <Text style={{ fontSize: 12, color: deepThink ? ICE : ink, fontWeight: '600' }}>Deep Think</Text>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{ disabled: !draft.trim() || loading }} disabled={!draft.trim() || loading} onPress={() => send()} style={[styles.send, { backgroundColor: draft.trim() ? ICE : (dark ? '#303946' : '#EFF2F6') }]}>
-          <Feather name="arrow-up" size={19} color={draft.trim() ? '#FFFFFF' : muted} />
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{ disabled: !draft.trim() || loading }} disabled={!draft.trim() || loading} onPress={() => send()} style={[styles.send, { backgroundColor: draft.trim() ? (dark ? '#D8E7FA' : '#07080C') : (dark ? '#303946' : '#EFF2F6') }]}>
+          <Feather name="arrow-up" size={19} color={draft.trim() ? (dark ? '#07080C' : '#FFFFFF') : muted} />
         </TouchableOpacity>
       </View>
       {deepThink && <Text style={[styles.composerHint, { color: muted }]}>A closer look at the reasoning and trade-offs.</Text>}
@@ -341,7 +341,7 @@ export default function AIScreen() {
           {wide && !showHistory && (
             <OrvelisClipStage clip={clip} analysis={analysis} analysisState={analysisState} selected={moment}
               onSelectMoment={seconds => { setMoment(seconds); input.current?.focus(); }}
-              onFindClip={() => router.push('/')} onClearClip={clearClip} thinking={loading || analysisState === 'loading'} />
+              onFindClip={() => router.push('/')} onClearClip={clearClip} onPickClip={id => router.setParams({ clip: id, t: undefined })} thinking={loading || analysisState === 'loading'} />
           )}
         </View>
       </SafeAreaView>
@@ -399,9 +399,9 @@ const styles = StyleSheet.create({
   historyRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: 1 },
   chatList: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
   message: { marginBottom: 6 },
-  composer: { shadowColor: ICE, shadowOffset: { width: 0, height: 6 }, shadowRadius: 20, borderWidth: 1, borderRadius: 23, marginHorizontal: 14, paddingHorizontal: 16, paddingTop: 13, paddingBottom: 11, minHeight: 113 },
+  composer: { shadowColor: '#07080C', shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, borderWidth: 1, borderRadius: 6, marginHorizontal: 14, paddingHorizontal: 16, paddingTop: 13, paddingBottom: 11, minHeight: 113 },
   input: { minHeight: 42, maxHeight: 130, fontSize: 15, padding: 0, ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}) },
   composerActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-  deepThink: { height: 32, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  send: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' }
+  deepThink: { height: 32, borderRadius: 4, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  send: { width: 36, height: 36, borderRadius: 4, justifyContent: 'center', alignItems: 'center' }
 });

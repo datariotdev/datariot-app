@@ -6,16 +6,16 @@ import { OrvelisMark } from '../UI/OrvelisMark';
 
 const ICE = '#7DA5D9';
 const TOOLS = [
-  { title: 'Make it make sense', icon: 'layers', hint: 'A clear explanation. A real-world example.',
+  { title: 'Make it make sense', mark: 'full', benefit: 'Get the idea in 30 seconds, with an example.', icon: 'layers', hint: 'A clear explanation. A real-world example.',
     example: 'How does an AI actually learn?',
     prompt: 'Explain how an AI learns in simple terms. Use one everyday example, then ask me a question to check my understanding.' },
-  { title: 'Question a claim', icon: 'shield', hint: 'Look for evidence and missing context.',
+  { title: 'Question a claim', mark: 'half', benefit: 'See what\u2019s true, stretched or missing.', icon: 'shield', hint: 'Look for evidence and missing context.',
     example: 'Does more data always mean better AI?',
     prompt: 'Examine this claim: “More data always makes an AI better.” Separate facts from assumptions, explain what evidence is needed, and point out the missing context.' },
-  { title: 'See another side', icon: 'git-branch', hint: 'Compare arguments without the noise.',
+  { title: 'See another side', mark: 'hollow', benefit: 'The strongest point from each side.', icon: 'git-branch', hint: 'Compare arguments without the noise.',
     example: 'Should AI be used in classrooms?',
     prompt: 'Compare the strongest arguments for and against using AI in classrooms. Include the trade-offs and what evidence would change each view.' },
-  { title: 'Turn an idea into a clip', icon: 'film', hint: 'Find a hook and shape your video reply.',
+  { title: 'Turn an idea into a clip', mark: 'ice', benefit: 'A hook, a proof and a close for your reply.', icon: 'film', hint: 'Find a hook and shape your video reply.',
     example: 'A 30-second clip about how Bluetooth works',
     prompt: 'Help me outline a 30-second Datariot video explaining how Bluetooth works. Give me a clear hook, three talking points, and a question for viewers. Keep it accurate and easy to follow.' },
 ] as const;
@@ -61,79 +61,95 @@ type Props = {
   onChoosePrompt: (prompt: string) => void; onExploreFeed: () => void; onShowGuide: () => void;
 };
 
+function Mark({ kind, ink, ice }: { kind: string; ink: string; ice: string }) {
+  if (kind === 'full') return <View style={{ width: 10, height: 10, backgroundColor: ink }} />;
+  if (kind === 'half') return <View style={{ width: 10, height: 10, borderWidth: 1.5, borderColor: ink, flexDirection: 'row' }}><View style={{ flex: 1, backgroundColor: ink }} /><View style={{ flex: 1 }} /></View>;
+  if (kind === 'ice') return <View style={{ width: 10, height: 10, borderWidth: 1.5, borderColor: ink, backgroundColor: ice }} />;
+  return <View style={{ width: 10, height: 10, borderWidth: 1.5, borderColor: ink }} />;
+}
+
 /** Examples fill an editable draft. Only Send starts a request. */
-export function OrvelisWelcome({ dark, compact, arrival, showInlineGuide = true, onChoosePrompt, onExploreFeed, onShowGuide }: Props) {
+export function OrvelisWelcome({ dark, compact, showInlineGuide = true, onChoosePrompt, onExploreFeed }: Props) {
   const [width, setWidth] = useState(0);
   const [hovered, setHovered] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const c = palette(dark);
-  const narrow = width > 0 && width < 560;
-  const tiny = width > 0 && width < 350;
+  const ink = dark ? '#F2F5FA' : '#07080C';
+  const ice = dark ? '#36506F' : '#D8E7FA';
+  const line = dark ? '#303D4E' : 'rgba(7, 8, 12, 0.1)';
+  const card = dark ? '#161B23' : '#FFFFFF';
+  const twoUp = width >= 560;
   return (
     <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={styles.container}>
-      <View style={[styles.hero, { backgroundColor: c.wash }, narrow && styles.heroNarrow, compact && styles.heroCompact]}>
-        <View style={styles.heroCopy}>
-          <View style={styles.eyebrowRow}><View style={styles.eyebrowDot} /><Text style={[styles.eyebrow, { color: c.accent }]}>ORVELIS / IDEA WORKSPACE</Text></View>
-          <Text accessibilityRole="header" style={[styles.title, { color: c.ink }, narrow && styles.titleNarrow, compact && styles.titleCompact]}>Go beyond the clip.</Text>
-          {!compact && <Text style={[styles.subtitle, { color: c.muted }]}>Investigate a claim, understand an idea, or find a different perspective.</Text>}
+      <View style={styles.greet}>
+        <OrvelisMark size={compact ? 26 : 34} color={ink} coreColor={ICE} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text accessibilityRole="header" style={[styles.hello, { color: ink }, compact && styles.helloCompact]}>Hi, I{'\u2019'}m Orvelis.</Text>
+          {!compact && <Text style={[styles.helloText, { color: c.muted }]}>I watch clips with you, so you understand them better and don{'\u2019'}t fall for half-truths. Here{'\u2019'}s what I{'\u2019'}m for:</Text>}
         </View>
-        {!compact && !tiny && <View accessible={false} pointerEvents="none" style={[styles.heroArt, narrow && styles.heroArtNarrow]}>
-          <View style={[styles.artWash, { backgroundColor: c.surface }]} />
-          <View style={[styles.orbit, { borderColor: c.border }]} />
-          <View style={[styles.orbitOuter, { borderColor: c.border }]} />
-          <View style={styles.orbitNode} />
-          <OrvelisMark size={narrow ? 48 : 68} color={c.ink} coreColor={ICE} pressProgress={arrival} />
-        </View>}
       </View>
       {!compact && <>
-        <View style={styles.sectionHeading}>
-          <Text style={[styles.sectionTitle, { color: c.ink }]}>Explore with Orvelis</Text>
-          <Pressable accessibilityRole="button" onPress={onShowGuide} style={styles.guideLink}>
-            <Feather name="book-open" size={13} color={c.accent} /><Text style={[styles.sectionCaption, { color: c.accent }]}>Quick guide</Text><Feather name="arrow-up-right" size={13} color={c.accent} />
-          </Pressable>
-        </View>
-        <View style={styles.tools}>
-          {TOOLS.map(tool => (
-            <Pressable key={tool.title} accessibilityRole="button" accessibilityLabel={tool.title + '. Try: ' + tool.example}
-              accessibilityHint="Adds an editable example to your message"
-              onHoverIn={() => setHovered(tool.title)} onHoverOut={() => setHovered(null)}
-              onPress={() => onChoosePrompt(tool.prompt)}
-              style={({ pressed }) => [styles.tool, { backgroundColor: hovered === tool.title || pressed ? c.wash : 'transparent', borderColor: c.border }]}>
-              <View style={[styles.toolIcon, { backgroundColor: c.wash }]}><Feather name={tool.icon} size={20} color={c.accent} /></View>
-              <View style={styles.toolCopy}>
-                <Text style={[styles.toolTitle, { color: c.ink }]}>{tool.title}</Text>
-                <Text style={[styles.toolExample, { color: c.muted }]}>{tool.example}</Text>
-              </View>
-              <Feather name="arrow-up-right" size={16} color={c.accent} />
-            </Pressable>
-          ))}
-        </View>
-        <View style={[styles.clipCard, { backgroundColor: c.wash }, narrow && styles.clipCardNarrow]}>
-          <View style={styles.clipCopy}>
-            <View style={styles.clipHeading}><OrvelisMark size={22} color={c.accent} coreColor={ICE} /><Text style={[styles.clipTitle, { color: c.ink }]}>Start with the clip itself</Text></View>
-            <Text style={[styles.clipDescription, { color: c.muted }]}>Tap the Orvelis icon beside the three dots on a video for key ideas, missing context, and follow-up questions.</Text>
-          </View>
-          <Pressable accessibilityRole="button" onPress={onExploreFeed} style={({ pressed }) => [styles.feedButton, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? .65 : 1 }]}>
-            <Text style={[styles.feedButtonText, { color: c.ink }]}>Find a clip</Text><Feather name="arrow-right" size={16} color={c.accent} />
-          </Pressable>
+        <View style={[styles.cards, twoUp && styles.cardsTwo]}>
+          {TOOLS.map(tool => {
+            const on = hovered === tool.title;
+            return (
+              <Pressable key={tool.title} accessibilityRole="button" accessibilityLabel={tool.title + '. Try: ' + tool.example}
+                accessibilityHint="Adds an editable example to your message"
+                onHoverIn={() => setHovered(tool.title)} onHoverOut={() => setHovered(null)}
+                onPress={() => onChoosePrompt(tool.prompt)}
+                style={({ pressed }) => [styles.card, twoUp && styles.cardHalf, { backgroundColor: card, borderColor: on || pressed ? ink : line }]}>
+                <Mark kind={tool.mark} ink={ink} ice={ice} />
+                <Text style={[styles.cardTitle, { color: ink }]}>{tool.title}</Text>
+                <Text style={[styles.cardBenefit, { color: c.muted }]}>{tool.benefit}</Text>
+                <View style={[styles.tryRow, { borderTopColor: line }]}>
+                  <Text numberOfLines={1} style={[styles.tryText, { color: ink }]}>{'\u203A'} {tool.example}</Text>
+                  <Feather name="arrow-up-right" size={14} color={on ? ink : c.muted} />
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
         {showInlineGuide && (
-          <View style={[styles.guide, { borderColor: c.border }]}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: guideOpen }} onPress={() => setGuideOpen(value => !value)} style={({ pressed }) => [styles.guideToggle, { opacity: pressed ? .65 : 1 }]}>
-              <View style={styles.guideHeading}><Feather name="book-open" size={18} color={c.accent} /><Text style={[styles.guideTitle, { color: c.ink }]}>How to use Orvelis</Text></View>
-              <Feather name={guideOpen ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
+          <>
+            <Pressable accessibilityRole="button" onPress={onExploreFeed} style={({ pressed }) => [styles.clipStrip, { backgroundColor: dark ? '#0B0C11' : '#07080C', opacity: pressed ? .8 : 1 }]}>
+              <OrvelisMark size={22} color="#F1F4FA" coreColor={ICE} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.clipStripTitle}>Start with a clip</Text>
+                <Text style={styles.clipStripText}>Tap the Orvelis icon on any video. I{'\u2019'}ll mark its moments and check its claims.</Text>
+              </View>
+              <Feather name="arrow-right" size={17} color="#D8E7FA" />
             </Pressable>
-            {guideOpen && <OrvelisGuide dark={dark} />}
-          </View>
+            <View style={[styles.guide, { borderColor: line }]}>
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: guideOpen }} onPress={() => setGuideOpen(value => !value)} style={({ pressed }) => [styles.guideToggle, { opacity: pressed ? .65 : 1 }]}>
+                <View style={styles.guideHeading}><Feather name="book-open" size={17} color={ink} /><Text style={[styles.guideTitle, { color: ink }]}>How to use Orvelis</Text></View>
+                <Feather name={guideOpen ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
+              </Pressable>
+              {guideOpen && <OrvelisGuide dark={dark} />}
+            </View>
+          </>
         )}
-        <Text style={[styles.footer, { color: c.muted }]}>One good question can take you somewhere new.</Text>
       </>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { width: '100%' },
+  container: { width: '100%', maxWidth: 760, alignSelf: 'center' },
+  greet: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginTop: 6, marginBottom: 18 },
+  hello: { fontFamily: 'Outfit_500Medium', fontSize: 30, lineHeight: 34, letterSpacing: -1 },
+  helloCompact: { fontSize: 22, lineHeight: 26 },
+  helloText: { fontSize: 14.5, lineHeight: 22, marginTop: 6, maxWidth: 560 },
+  cards: { gap: 10 },
+  cardsTwo: { flexDirection: 'row', flexWrap: 'wrap' },
+  card: { borderWidth: 1, padding: 16, gap: 7 },
+  cardHalf: { flexBasis: '48%', flexGrow: 1 },
+  cardTitle: { fontFamily: 'Outfit_500Medium', fontSize: 18, letterSpacing: -.3, marginTop: 6 },
+  cardBenefit: { fontSize: 13, lineHeight: 19 },
+  tryRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, paddingTop: 10, marginTop: 6 },
+  tryText: { flex: 1, fontSize: 12.5, fontWeight: '600' },
+  clipStrip: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginTop: 14 },
+  clipStripTitle: { color: '#F1F4FA', fontFamily: 'Outfit_500Medium', fontSize: 16 },
+  clipStripText: { color: '#C9D3E2', fontSize: 12.5, lineHeight: 18, marginTop: 2 },
   hero: { flexDirection: 'row', alignItems: 'center', padding: 24, borderRadius: 14, marginBottom: 16, gap: 18 },
   heroNarrow: { padding: 16, gap: 6 }, heroCompact: { padding: 12 },
   heroCopy: { flex: 1, minWidth: 0 },

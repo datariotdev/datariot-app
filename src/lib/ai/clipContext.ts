@@ -30,3 +30,20 @@ export const clipStamp = (seconds: number) => {
     const s = Math.max(0, Math.floor(seconds));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+/** A few recent clips with a poster, to start a conversation from. */
+export async function loadRecentClips(limit = 6): Promise<OrvelisClip[]> {
+    if (!supabase) return [];
+    const { data, error } = await supabase.from('videos').select('*').order('created_at', { ascending: false }).limit(limit * 3);
+    if (error || !data) return [];
+    return data
+        .map((v: any) => ({
+            id: String(v.id),
+            title: v.title || 'Untitled clip',
+            videoUrl: encodeVideoUrl([v.url?.trim(), v.s3_url?.trim()].find((url: string | undefined) => url && isDatariotVideoUrl(url))) || null,
+            thumbnailUrl: v.thumbnail_url || v.thumbnail || undefined,
+            duration: typeof v.duration === 'number' && v.duration > 0 ? v.duration : undefined,
+        }))
+        .filter((c: OrvelisClip) => c.thumbnailUrl && c.videoUrl)
+        .slice(0, limit);
+}
