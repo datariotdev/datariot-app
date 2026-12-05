@@ -596,6 +596,17 @@ export function DeepDiveModal({ visible, video, onClose, seconds = 0, onSeek }: 
                                 <Text style={[styles.clipTime, { color: c.faint, fontFamily: c.fonts.mono }]}>{stamp(moment)}</Text>
                             </View>
                         </View>
+                        {video?.id && (
+                            <Pressable
+                                onPress={() => { const id = video.id; onClose(); router.push({ pathname: '/ai', params: { clip: id, t: String(Math.floor(moment || 0)) } }); }}
+                                accessibilityRole="button"
+                                accessibilityLabel="Open this clip in the Orvelis workspace"
+                                style={({ pressed }) => [styles.openWorkspace, { borderColor: c.border, opacity: pressed ? 0.65 : 1 }]}
+                            >
+                                <Text style={[styles.openWorkspaceText, { color: c.text, fontFamily: c.fonts.semibold }]}>Open in Orvelis</Text>
+                                <Ionicons name="arrow-forward" size={14} color={c.sub} />
+                            </Pressable>
+                        )}
                         <Pressable
                             onPress={onClose}
                             accessibilityRole="button"
@@ -1093,6 +1104,8 @@ export function DeepDiveModal({ visible, video, onClose, seconds = 0, onSeek }: 
 }
 
 const styles = StyleSheet.create({
+    openWorkspace: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10, borderWidth: 1, marginRight: 8 },
+    openWorkspaceText: { fontSize: 12.5 },
     backdrop: {
         flex: 1,
         backgroundColor: 'rgba(6, 8, 14, 0.56)',

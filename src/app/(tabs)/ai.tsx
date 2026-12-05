@@ -1,19 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, FlatList, Modal, Pressable, ScrollView, KeyboardAvoidingView, Platform, StyleSheet, ActivityIndicator, Keyboard, useWindowDimensions } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, FlatList, Modal, Pressable, ScrollView, KeyboardAvoidingView, Platform, StyleSheet, ActivityIndicator, Keyboard, Linking, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { cancelAnimation, Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { OrvelisGuide, OrvelisWelcome } from '../../components/AI/OrvelisWelcome';
-import { OrvelisResponseCard } from '../../components/AI/OrvelisResponseCard';
+import { OrvelisClipCard, OrvelisResponseCard } from '../../components/AI/OrvelisResponseCard';
+import { OrvelisClipStage } from '../../components/AI/OrvelisClipStage';
 import { OrvelisMark } from '../../components/UI/OrvelisMark';
 import { useTheme } from '../../components/Theme/ThemeProvider';
-import { chatWithAI, orvelisErrorMessage } from '../../lib/ai/client';
+import { askAboutClip, chatWithAI, getClipAnalysis, orvelisErrorMessage, type ClipAnalysis, type Source, type VideoAction } from '../../lib/ai/client';
+import { clipStamp, loadOrvelisClip, type OrvelisClip } from '../../lib/ai/clipContext';
 import { FEATURED_PROMPT } from '../../lib/ai/featuredPrompt';
 import { getInsight, orvelisContext, type Insight } from '../../lib/insights';
 
 /** `prompt` is what the model saw when it differs from what the reader typed (article context). */
-type Message = { id: string; role: 'user' | 'assistant'; content: string; prompt?: string; error?: boolean };
+type Message = { id: string; role: 'user' | 'assistant'; content: string; prompt?: string; error?: boolean; sources?: Source[]; kind?: 'clip' };
 let counter = 0;
 const makeId = () => String(Date.now()) + '-' + ++counter;
 const ICE = '#7DA5D9';
@@ -22,10 +24,17 @@ const FOLLOW_UPS = [
   { label: 'Give me an example', prompt: 'Give me a concrete, everyday example of the idea in your last answer.' },
   { label: 'Quiz me', prompt: 'Check my understanding of what we just discussed. Ask one question at a time and wait for my answer before explaining.' },
 ] as const;
+/** What a question about a clip should do. Maps to the clip chat `action`. */
+const MODES: { value: VideoAction; label: string }[] = [
+  { value: 'ask', label: 'Ask' },
+  { value: 'explain', label: 'Explain' },
+  { value: 'check', label: 'Check' },
+  { value: 'reply', label: 'Reply' },
+];
 
 export default function AIScreen() {
   const router = useRouter();
-  const { starter, insight: insightParam, ask } = useLocalSearchParams<{ starter?: string; insight?: string; ask?: string }>();
+  const { starter, insight: insightParam, ask, clip: clipParam, t: clipTime } = useLocalSearchParams<{ starter?: string; insight?: string; ask?: string; clip?: string; t?: string }>();
   const { mode } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -46,10 +55,16 @@ export default function AIScreen() {
   const [showHistory, setShowHistory] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [article, setArticle] = useState<Insight | null>(null);
+  const [clip, setClip] = useState<OrvelisClip | null>(null);
+  const [analysis, setAnalysis] = useState<ClipAnalysis | null>(null);
+  const [analysisState, setAnalysisState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [moment, setMoment] = useState<number | null>(null);
+  const [action, setAction] = useState<VideoAction>('ask');
+  const clipRequest = useRef(0);
   const messagesRef = useRef<Message[]>([]);
   messagesRef.current = messages;
   const welcomeScroll = useRef<React.ElementRef<typeof ScrollView>>(null);
-  const isWelcome = !showHistory && messages.length === 0;
+  const isWelcome = !showHistory && messages.length === 0 && !clip;
   const list = useRef<FlatList<Message>>(null);
   const busy = useRef(false);
   const arrival = useSharedValue(1);
@@ -80,6 +95,44 @@ export default function AIScreen() {
     router.setParams({ insight: undefined, ask: undefined });
     input.current?.focus();
   }, [router, insightParam, ask]));
+
+  // Opened on a clip (`/ai?clip=<id>&t=<seconds>`): Orvelis watches it and marks its moments.
+  useFocusEffect(useCallback(() => {
+    const id = typeof clipParam === 'string' ? clipParam : '';
+    if (!id) return;
+    const request = ++clipRequest.current;
+    const startAt = Number(clipTime);
+    if (messagesRef.current.length) setHistory(prev => [messagesRef.current, ...prev]);
+    setMessages([]);
+    setArticle(null);
+    setAnalysis(null);
+    setAction('ask');
+    setMoment(Number.isFinite(startAt) && startAt > 0 ? Math.floor(startAt) : null);
+    setShowHistory(false);
+    setAnalysisState('loading');
+    router.setParams({ clip: undefined, t: undefined });
+    loadOrvelisClip(id).then(found => {
+      if (request !== clipRequest.current) return;
+      setClip(found ?? { id, title: 'Selected clip', videoUrl: null });
+      return getClipAnalysis(id);
+    }).then(result => {
+      if (request !== clipRequest.current || !result) return;
+      setAnalysis(result);
+      setAnalysisState('ready');
+      setMessages(prev => [{ id: makeId(), role: 'assistant', content: result.summary, kind: 'clip' }, ...prev]);
+    }).catch(() => {
+      if (request === clipRequest.current) setAnalysisState('error');
+    });
+  }, [router, clipParam, clipTime]));
+
+  const clearClip = useCallback(() => {
+    clipRequest.current++;
+    setClip(null);
+    setAnalysis(null);
+    setAnalysisState('idle');
+    setMoment(null);
+    setMessages(prev => prev.filter(m => m.kind !== 'clip'));
+  }, []);
 
   const welcomeMotion = useAnimatedStyle(() => ({
     opacity: interpolate(arrival.value, [0, .45, 1], [0, 1, 1]),
@@ -114,6 +167,11 @@ export default function AIScreen() {
     setMessages([]);
     setDraft('');
     setArticle(null);
+    clipRequest.current++;
+    setClip(null);
+    setAnalysis(null);
+    setAnalysisState('idle');
+    setMoment(null);
     setShowHistory(false);
   }, [messages]);
 
@@ -122,14 +180,20 @@ export default function AIScreen() {
     if (!question || busy.current) return;
     busy.current = true;
     setDraft('');
-    const previous = messages.map(m => ({ role: m.role, content: m.prompt ?? m.content }));
+    const previous = messages.filter(m => !m.error).map(m => ({ role: m.role, content: m.prompt ?? m.content }));
     const withContext = article && !messages.some(m => m.prompt) ? `Reader's question: ${question}\n\n${orvelisContext(article)}` : undefined;
     setMessages(prev => [...prev, { id: makeId(), role: 'user', content: question, prompt: withContext }]);
     setLoading(true);
     try {
       const prompt = withContext ?? question;
-      const answer = await chatWithAI(deepThink ? 'Think carefully and examine the reasoning. ' + prompt : prompt, previous);
-      setMessages(prev => [...prev, { id: makeId(), role: 'assistant', content: answer }]);
+      const asked = deepThink ? 'Think carefully and examine the reasoning. ' + prompt : prompt;
+      if (clip) {
+        const result = await askAboutClip(clip.id, asked, previous, moment ?? 0, action);
+        setMessages(prev => [...prev, { id: makeId(), role: 'assistant', content: result.content, sources: result.sources }]);
+      } else {
+        const answer = await chatWithAI(asked, previous);
+        setMessages(prev => [...prev, { id: makeId(), role: 'assistant', content: answer }]);
+      }
     } catch (error) {
       setDraft(question);
       setMessages(prev => [...prev, { id: makeId(), role: 'assistant', content: orvelisErrorMessage(error), error: true }]);
@@ -138,7 +202,7 @@ export default function AIScreen() {
       setLoading(false);
       setTimeout(() => list.current?.scrollToEnd({ animated: true }), 100);
     }
-  }, [draft, messages, deepThink, article]);
+  }, [draft, messages, deepThink, article, clip, moment, action]);
 
   const choosePrompt = (prompt: string) => {
     setDraft(prompt);
@@ -154,7 +218,14 @@ export default function AIScreen() {
           <Feather name="x" size={15} color={muted} />
         </TouchableOpacity>
       </View>}
-      <TextInput ref={input} testID="orvelis-composer-input" accessibilityLabel="Message Orvelis" onFocus={() => setInputFocused(true)} onBlur={() => setInputFocused(false)} multiline value={draft} onChangeText={setDraft} placeholder="What made you curious?" placeholderTextColor={muted}
+      {clip && <View style={[styles.context, { backgroundColor: dark ? '#202A38' : '#EEF4FB' }]}>
+        <Feather name="film" size={14} color={dark ? ICE : '#07080C'} />
+        <Text numberOfLines={1} style={[styles.contextText, { color: ink }]}>Asking about: {clip.title}{moment != null ? ' · ' + clipStamp(moment) : ''}</Text>
+        {moment != null && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Ask about the whole clip" hitSlop={10} onPress={() => setMoment(null)}>
+          <Feather name="x" size={15} color={muted} />
+        </TouchableOpacity>}
+      </View>}
+      <TextInput ref={input} testID="orvelis-composer-input" accessibilityLabel="Message Orvelis" onFocus={() => setInputFocused(true)} onBlur={() => setInputFocused(false)} multiline value={draft} onChangeText={setDraft} placeholder={clip ? (moment != null ? 'Ask about this moment…' : 'Ask about the clip, or tap a moment…') : 'What made you curious?'} placeholderTextColor={muted}
         style={[styles.input, { color: ink }]} textAlignVertical="top" />
       <View style={styles.composerActions}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Deep Think" accessibilityHint="Ask Orvelis to examine reasoning and trade-offs more carefully" accessibilityState={{ selected: deepThink }} onPress={() => setDeepThink(v => !v)} style={[styles.deepThink, { backgroundColor: deepThink ? (dark ? '#263B55' : '#E7F0FC') : (dark ? '#262B33' : '#F4F6F9') }]}>
@@ -179,6 +250,16 @@ export default function AIScreen() {
               <Text numberOfLines={1} style={[styles.brandCaption, { color: muted }]}>Ideas, with a little more context.</Text>
             </View>
           </View>
+          {clip && wide && (
+            <View accessibilityRole="tablist" style={[styles.modes, { backgroundColor: surface, borderColor: border }]}>
+              {MODES.map(m => (
+                <TouchableOpacity key={m.value} accessibilityRole="tab" accessibilityState={{ selected: action === m.value }} onPress={() => setAction(m.value)}
+                  style={[styles.mode, action === m.value && { backgroundColor: ink }]}>
+                  <Text style={[styles.modeText, { color: action === m.value ? bg : ink }]}>{m.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
           <View style={styles.actions}>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="How to use Orvelis" onPress={() => setShowGuide(true)} style={[styles.roundButton, { backgroundColor: surface, borderColor: border }]}>
               <Feather name="book-open" size={18} color={ink} />
@@ -226,6 +307,11 @@ export default function AIScreen() {
                   <View style={[styles.message, { alignSelf: 'flex-end', backgroundColor: dark ? '#263447' : '#EDF3FA', borderRadius: 18, padding: 13, maxWidth: '87%' }]}>
                     <Text selectable style={{ color: ink, fontSize: 14, lineHeight: 22 }}>{item.content}</Text>
                   </View>
+                ) : item.kind === 'clip' && analysis ? (
+                  <View style={styles.message}>
+                    <OrvelisClipCard analysis={analysis} title={clip?.title ?? 'This clip'} dark={dark} selected={moment}
+                      onSelectMoment={setMoment} showFollowUps={!loading && index === messages.length - 1} onSelectFollowUp={choosePrompt} />
+                  </View>
                 ) : (
                   <View style={styles.message}>
                     <OrvelisResponseCard
@@ -235,9 +321,12 @@ export default function AIScreen() {
                       showFollowUps={!loading && index === messages.length - 1 && !item.error}
                       followUps={FOLLOW_UPS}
                       onSelectFollowUp={choosePrompt}
+                      sources={item.sources}
+                      onOpenSource={url => { Linking.openURL(url).catch(() => {}); }}
                     />
                   </View>
                 )}
+                ListEmptyComponent={clip && analysisState === 'loading' ? <View style={styles.thinking}><OrvelisMark size={18} thinking color={ICE} /><Text style={{ color: muted, fontSize: 12 }}>Watching “{clip.title}” and marking the moments that matter…</Text></View> : clip && analysisState === 'error' ? <Text style={{ color: muted, fontSize: 13, marginTop: 8 }}>I couldn’t break this clip down right now. You can still ask me about it below.</Text> : undefined}
                 ListFooterComponent={loading ? <View accessibilityRole="progressbar" accessibilityLabel="Orvelis is thinking" style={styles.thinking}><OrvelisMark size={18} thinking color={ICE} /><Text style={{ color: muted, fontSize: 12 }}>{deepThink ? 'Looking a little deeper…' : 'Thinking it through…'}</Text></View> : undefined}
               />
             )}
@@ -250,17 +339,9 @@ export default function AIScreen() {
           </KeyboardAvoidingView>
 
           {wide && !showHistory && (
-            <ScrollView
-              style={[styles.guideSidebar, { borderLeftColor: border, backgroundColor: surface }]}
-              contentContainerStyle={styles.guideSidebarContent}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.guideSidebarHead}>
-                <Feather name="book-open" size={16} color={ICE} />
-                <Text style={[styles.guideSidebarTitle, { color: ink }]}>How to use Orvelis</Text>
-              </View>
-              <OrvelisGuide dark={dark} />
-            </ScrollView>
+            <OrvelisClipStage clip={clip} analysis={analysis} analysisState={analysisState} selected={moment}
+              onSelectMoment={seconds => { setMoment(seconds); input.current?.focus(); }}
+              onFindClip={() => router.push('/')} onClearClip={clearClip} thinking={loading || analysisState === 'loading'} />
           )}
         </View>
       </SafeAreaView>
@@ -295,6 +376,9 @@ const styles = StyleSheet.create({
   welcomeContent: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 22 },
   composerDock: { borderTopWidth: 1, paddingTop: 10 },
   guideSidebar: { width: 308, maxWidth: 308, borderLeftWidth: 1 },
+  modes: { flexDirection: 'row', borderWidth: 1, padding: 3, gap: 2, marginRight: 12 },
+  mode: { paddingHorizontal: 12, paddingVertical: 7 },
+  modeText: { fontSize: 13, fontWeight: '600' },
   guideSidebarContent: { padding: 20, gap: 14 },
   guideSidebarHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   guideSidebarTitle: { fontFamily: 'Outfit_500Medium', fontSize: 17, letterSpacing: -0.3 },
