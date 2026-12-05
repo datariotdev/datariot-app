@@ -30,3 +30,14 @@ export const COVER_GRADIENTS: Record<InsightCategoryId, [string, string]> = {
     technology: ['#25303F', '#0B0F15'],
     science: ['#2A2F45', '#0C0E17'],
 };
+
+/** Quiet per-field tints for card covers: [light, dark]. */
+export const COVER_TINTS: Record<InsightCategoryId, [string, string]> = {
+    health: ['#E9F3F2', '#14272B'],
+    neuroscience: ['#EEEFFA', '#1C1A33'],
+    sport: ['#F6F1EA', '#2A2118'],
+    psychology: ['#EAF1FA', '#152335'],
+    economics: ['#ECF4EE', '#16241D'],
+    technology: ['#EEF1F5', '#1A212B'],
+    science: ['#F0EEF8', '#1D1F2F'],
+};
