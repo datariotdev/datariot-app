@@ -14,6 +14,7 @@ import { clipStamp, loadOrvelisClip, type OrvelisClip } from '../../lib/ai/clipC
 import { FEATURED_PROMPT } from '../../lib/ai/featuredPrompt';
 import { getInsight, orvelisContext, type Insight } from '../../lib/insights';
 
+type HeaderPressState = { pressed: boolean; hovered?: boolean; focused?: boolean };
 /** `prompt` is what the model saw when it differs from what the reader typed (article context). */
 type Message = { id: string; role: 'user' | 'assistant'; content: string; prompt?: string; error?: boolean; sources?: Source[]; kind?: 'clip' };
 let counter = 0;
@@ -64,6 +65,8 @@ export default function AIScreen() {
   const messagesRef = useRef<Message[]>([]);
   messagesRef.current = messages;
   const welcomeScroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const toolHighlight = dark ? '#304056' : '#E1EAF6';
+  const newChatInk = dark ? '#182536' : '#FFFFFF';
   const isWelcome = !showHistory && messages.length === 0 && !clip;
   const list = useRef<FlatList<Message>>(null);
   const busy = useRef(false);
@@ -160,6 +163,7 @@ export default function AIScreen() {
 
   const bottomTabHeight = 52 + Math.max(insets.bottom, 8);
   const wide = width >= 900;
+  const showToolLabels = wide && (!clip || width >= 1100);
   const bottomComposerMargin = Platform.OS === 'web' && width > 768 ? 16 : keyboardOpen ? 8 : bottomTabHeight + 8;
 
   const newChat = useCallback(() => {
@@ -261,15 +265,30 @@ export default function AIScreen() {
             </View>
           )}
           <View style={styles.actions}>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="How to use Orvelis" onPress={() => setShowGuide(true)} style={[styles.roundButton, { backgroundColor: surface, borderColor: border }]}>
-              <Feather name="book-open" size={18} color={ink} />
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Chat history" accessibilityState={{ disabled: loading, selected: showHistory }} disabled={loading} onPress={() => setShowHistory(v => !v)} style={[styles.roundButton, { backgroundColor: showHistory ? (dark ? '#263447' : '#EDF3FA') : surface, borderColor: border, opacity: loading ? .45 : 1 }]}>
-              <Feather name="clock" size={19} color={ink} />
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="New chat" accessibilityState={{ disabled: loading }} disabled={loading} onPress={newChat} style={[styles.roundButton, { backgroundColor: surface, borderColor: border, opacity: loading ? .45 : 1 }]}>
-              <Feather name="edit" size={19} color={ink} />
-            </TouchableOpacity>
+            <View style={[styles.toolGroup, { backgroundColor: dark ? '#1C2531' : '#EFF3F8' }]}>
+              {([
+                { label: 'Guide', name: 'book-open', hint: 'How to use Orvelis', selected: showGuide, disabled: false, run: () => setShowGuide(true) },
+                { label: 'History', name: 'clock', hint: 'Chat history', selected: showHistory, disabled: loading, run: () => setShowHistory(v => !v) },
+              ] as const).map(tool => (
+                <Pressable key={tool.label} accessibilityRole="button" accessibilityLabel={tool.hint}
+                  accessibilityState={{ disabled: tool.disabled, expanded: tool.selected }} disabled={tool.disabled} onPress={tool.run}
+                  style={({ pressed, hovered, focused }: HeaderPressState) => [
+                    styles.headerTool, showToolLabels && styles.labeledTool,
+                    { backgroundColor: tool.selected || hovered || focused || pressed ? toolHighlight : 'transparent', opacity: tool.disabled ? .45 : 1 },
+                  ]}>
+                  <Feather name={tool.name} size={16} color={ink} />
+                  {showToolLabels && <Text style={[styles.toolLabel, { color: ink }]}>{tool.label}</Text>}
+                </Pressable>
+              ))}
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="New chat" accessibilityState={{ disabled: loading }} disabled={loading} onPress={newChat}
+              style={({ pressed, hovered, focused }: HeaderPressState) => [
+                styles.newChat, showToolLabels && styles.labeledTool,
+                { backgroundColor: hovered || focused || pressed ? (dark ? '#EFF6FF' : '#314E70') : (dark ? '#CFE1F6' : '#1C324C'), opacity: loading ? .45 : 1 },
+              ]}>
+              <Feather name="plus" size={18} color={newChatInk} />
+              {showToolLabels && <Text style={[styles.toolLabel, { color: newChatInk }]}>New chat</Text>}
+            </Pressable>
           </View>
         </View>
 
@@ -367,7 +386,12 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1, minWidth: 0, marginRight: 12 },
   brandName: { fontSize: 23, fontFamily: 'Outfit_500Medium', letterSpacing: -.8 },
   brandCaption: { fontSize: 10, letterSpacing: .2, marginTop: 1 },
-  actions: { flexDirection: 'row', gap: 9, flexShrink: 0 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  toolGroup: { flexDirection: 'row', alignItems: 'center', padding: 3, borderRadius: 24 },
+  headerTool: { minWidth: 38, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 20 },
+  labeledTool: { paddingHorizontal: 13 },
+  newChat: { minWidth: 42, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 24 },
+  toolLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 12.5, lineHeight: 18 },
   roundButton: { width: 41, height: 41, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   workspace: { flex: 1, minHeight: 0 },
   workspaceWide: { flexDirection: 'row' },
