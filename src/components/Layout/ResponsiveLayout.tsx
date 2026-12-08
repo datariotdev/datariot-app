@@ -2,12 +2,11 @@ import React from 'react';
 import { View, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { usePathname } from 'expo-router';
 import { WebSidebar } from '../Web/WebSidebar';
-import { WebDiscordFloatingButton } from '../Web/WebDiscordFloatingButton';
 import { GlobalWebStyles } from '../UI/GlobalWebStyles';
 import { useTheme } from '../Theme/ThemeProvider';
 
 export const ResponsiveLayout = ({ children }: { children: React.ReactNode }) => {
-    const { width } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const pathname = usePathname();
     const { theme } = useTheme();
     const isDesktop = Platform.OS === 'web' && width > 768;
@@ -17,7 +16,7 @@ export const ResponsiveLayout = ({ children }: { children: React.ReactNode }) =>
     const maxWidth = isFeed || isInsightsHub || cleanPath === 'create' ? undefined : cleanPath.startsWith('insights/') ? 1040 : cleanPath === 'profile' ? 1160 : cleanPath === 'inbox' ? 1420 : cleanPath === 'notifications' || cleanPath === 'ai' ? 1200 : 760;
 
     return (
-        <View style={[styles.container, { backgroundColor: theme.colors.background.primary }]}>
+        <View style={[styles.container, isDesktop && { maxHeight: height }, { backgroundColor: theme.colors.background.primary }]}>
             <GlobalWebStyles />
             <View style={[styles.shell, isDesktop && styles.desktopShell]}>
                 {isDesktop && <WebSidebar compact={width < 1100} />}
@@ -27,7 +26,6 @@ export const ResponsiveLayout = ({ children }: { children: React.ReactNode }) =>
                     </View>
                 </View>
             </View>
-            {isDesktop && <WebDiscordFloatingButton />}
         </View>
     );
 };

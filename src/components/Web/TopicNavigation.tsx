@@ -46,11 +46,11 @@ export function TopicNavigation({ compact }: { compact: boolean }) {
     </View>;
 }
 const s = StyleSheet.create({
-    group: { paddingVertical: 6 },
-    heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, marginBottom: 5 },
+    group: { paddingVertical: 2 },
+    heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, marginBottom: 2 },
     browse: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 30 },
-    list: { gap: 3 },
-    topic: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 11 },
+    list: { gap: 1 },
+    topic: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 11 },
     icon: { width: 23, alignItems: 'center', justifyContent: 'center' },
     marker: { position: 'absolute', left: 0, top: 13, bottom: 13, width: 2, borderRadius: 1 },
     compact: { justifyContent: 'center', paddingHorizontal: 0 },

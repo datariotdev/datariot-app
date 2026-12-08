@@ -8,6 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import { useTheme, type ThemeMode } from '../components/Theme/ThemeProvider';
 import { usePalette } from '../design-system/palette';
+import { DISCORD_FEEDBACK_URL } from '../components/Web/WebDiscordFloatingButton';
 import { useAuth } from '../lib/supabase/hooks/useAuth';
 
 type Icon = keyof typeof Ionicons.glyphMap;
@@ -87,6 +88,7 @@ export default function SettingsScreen() {
                             </SettingsGroup>
                             <SettingsGroup title="A little help" icon="help-buoy-outline">
                                 <SettingRow icon="book-outline" title="Help & documentation" subtitle="Get to know Datariot and Orvelis" external onPress={() => openLink('https://info.datariot.xyz')} />
+                                <SettingRow icon="chatbubble-ellipses-outline" title="Send feedback" subtitle="Share an idea with us on Discord" external onPress={() => openLink(DISCORD_FEEDBACK_URL)} />
                                 <SettingRow icon="flag-outline" title="Report a problem" subtitle="Tell us what needs a closer look" external onPress={() => openLink('https://github.com/datariotdev/datariot-app/issues/new')} last />
                             </SettingsGroup>
                         </View>

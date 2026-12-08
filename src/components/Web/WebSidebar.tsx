@@ -183,7 +183,7 @@ export function WebSidebar({ compact = false }: { compact?: boolean }) {
                     {!compact && <Text style={[styles.wordmark, { color: p.text }]}>Datariot</Text>}
                 </Pressable>
 
-                <ScrollView style={styles.links} contentContainerStyle={styles.linkList} showsVerticalScrollIndicator={false}>
+                <ScrollView style={styles.links} contentContainerStyle={styles.linkList}>
                     {PRIMARY_NAV.map(entry => renderLink(entry, entry.path === '/'
                         ? pathname === '/' || pathname === '/index'
                         : pathname === entry.path || pathname.startsWith(entry.path + '/')))}
@@ -364,7 +364,7 @@ export function WebSidebar({ compact = false }: { compact?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-    rail: { width: 232, flexShrink: 0 },
+    rail: { width: 232, minHeight: 0, flexShrink: 0 },
     compactRail: { width: 72, flexShrink: 0 },
     sidebar: {
         flex: 1,
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
         borderRightWidth: 1,
         borderRadius: 0,
         paddingHorizontal: 12,
-        paddingTop: 18,
+        paddingTop: 12,
         paddingBottom: 12,
     },
     compactSidebar: {
@@ -384,11 +384,11 @@ const styles = StyleSheet.create({
         paddingTop: 16,
         paddingBottom: 12,
     },
-    brand: { height: 50, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 6, marginBottom: 12 },
+    brand: { height: 50, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 6, marginBottom: 12 },
     logo: { width: 36, height: 36 },
     wordmark: { fontFamily: 'Outfit_700Bold', fontSize: 24, letterSpacing: -0.75 },
     links: { flex: 1, minHeight: 0 },
-    linkList: { gap: 2, paddingBottom: 6 },
+    linkList: { gap: 2, paddingBottom: 10 },
     sectionHeader: {
         fontFamily: 'Inter_600SemiBold',
         fontSize: 10,
@@ -408,8 +408,9 @@ const styles = StyleSheet.create({
     navIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     centered: { alignItems: 'center', justifyContent: 'center' },
     label: { fontFamily: 'Inter_600SemiBold', fontSize: 13, letterSpacing: -0.1 },
-    groupSpace: { height: 8 },
+    groupSpace: { height: 5 },
     footer: {
+        flexShrink: 0,
         borderTopWidth: StyleSheet.hairlineWidth,
         paddingTop: 10,
         gap: 6,
