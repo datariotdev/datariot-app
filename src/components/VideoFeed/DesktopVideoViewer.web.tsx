@@ -8,6 +8,7 @@ import { OrvelisMark } from '../UI/OrvelisMark';
 import { CommentsModal } from './CommentsModal';
 import { DeepDiveModal } from './DeepDiveModal';
 import { MoreOptionsModal } from './MoreOptionsModal';
+import { editorialPresentation } from '../../lib/utils/editorialPresentation';
 import { encodeVideoUrl } from '../../lib/utils/url';
 import { adjacentDesktopVideoId, createDesktopWheelGesture } from '../../lib/utils/desktopVideoNavigation';
 import type { Video } from '../../lib/supabase/hooks/useVideos';
@@ -15,7 +16,7 @@ import type { FullScreenVideoModalProps } from './FullScreenVideoModal';
 
 type PlayerHandle = { toggle: () => void; restart: () => void; seek: (seconds: number) => void };
 type PlayerProps = {
-    video: Video; active: boolean; muted: boolean; rate: number; clear: boolean;
+    video: Video; editorial: boolean; active: boolean; muted: boolean; rate: number; clear: boolean;
     onToggleMute: () => void; onTime: (seconds: number) => void;
 };
 function time(seconds: number) {
@@ -28,7 +29,7 @@ function Icon({ name, size = 20 }: { name: React.ComponentProps<typeof Feather>[
 }
 
 const DesktopPlayer = forwardRef<PlayerHandle, PlayerProps>(function DesktopPlayer({
-    video, active, muted, rate, clear, onToggleMute, onTime,
+    video, editorial, active, muted, rate, clear, onToggleMute, onTime,
 }, ref) {
     const media = useRef<HTMLVideoElement>(null);
     const [paused, setPaused] = useState(false);
@@ -76,15 +77,17 @@ const DesktopPlayer = forwardRef<PlayerHandle, PlayerProps>(function DesktopPlay
     };
     return <div className="dv-player">
         <div className="dv-canvas" aria-busy={!failed && (!loaded || buffering)}>
-            <video ref={media} src={encodeVideoUrl(video.videoUrl) || undefined}
-                poster={video.thumbnailUrl || undefined} autoPlay={active} muted={muted} loop playsInline preload="auto"
-                aria-label={video.title} onClick={toggle}
-                onLoadedMetadata={readDuration} onDurationChange={readDuration}
-                onCanPlay={() => { setLoaded(true); setBuffering(false); }}
-                onPlaying={() => { setLoaded(true); setBuffering(false); setPaused(false); }}
-                onWaiting={() => setBuffering(true)} onPlay={() => setPaused(false)} onPause={() => setPaused(true)}
-                onTimeUpdate={() => { const seconds = media.current?.currentTime ?? 0; setPosition(seconds); onTime(seconds); }}
-                onError={() => { setFailed(true); setBuffering(false); }} />
+            <div className={editorial ? "dv-frame dv-footage" : "dv-frame"}>
+                <video ref={media} src={encodeVideoUrl(video.videoUrl) || undefined}
+                    poster={video.thumbnailUrl || undefined} autoPlay={active} muted={muted} loop playsInline preload="auto"
+                    aria-label={video.title} onClick={toggle}
+                    onLoadedMetadata={readDuration} onDurationChange={readDuration}
+                    onCanPlay={() => { setLoaded(true); setBuffering(false); }}
+                    onPlaying={() => { setLoaded(true); setBuffering(false); setPaused(false); }}
+                    onWaiting={() => setBuffering(true)} onPlay={() => setPaused(false)} onPause={() => setPaused(true)}
+                    onTimeUpdate={() => { const seconds = media.current?.currentTime ?? 0; setPosition(seconds); onTime(seconds); }}
+                    onError={() => { setFailed(true); setBuffering(false); }} />
+            </div>
             {failed ? <div className="dv-message" role="status">
                 <Icon name="alert-circle" size={25} /><strong>This clip couldn’t load.</strong>
                 <span>Try again, or switch to the next video.</span>
@@ -128,6 +131,7 @@ export function DesktopVideoViewer({
     const requestedLength = useRef(-1);
     const index = Math.max(0, videos.findIndex(item => item.id === selectedId));
     const video = videos[index];
+    const editorial = video ? editorialPresentation(video.videoUrl, video.description) : null;
     const videosRef = useRef(videos);
     const selectedRef = useRef(selectedId);
     const loadMoreRef = useRef(onEndReached);
@@ -193,7 +197,6 @@ export function DesktopVideoViewer({
         '--dv-bg': theme.colors.background.primary,
         '--dv-ink': theme.colors.text.primary,
         '--dv-sub': theme.colors.text.secondary,
-        '--dv-stage': dark ? '#111A28' : '#F0F4F9',
         '--dv-soft': dark ? '#1D2B3E' : '#EAF1FA',
         '--dv-accent': dark ? '#B7D3FA' : '#4C709F',
     } as React.CSSProperties;
@@ -225,7 +228,7 @@ export function DesktopVideoViewer({
             </header> : <button className="dv-restore" aria-label="Restore video controls" onClick={() => setClear(false)}><Icon name="minimize" /></button>}
             {video ? <div className="dv-layout">
                 <div className="dv-media" ref={canvas}>
-                    <DesktopPlayer key={video.id} ref={player} video={video} active={!locked} muted={muted} rate={rate} clear={clear}
+                    <DesktopPlayer key={video.id} ref={player} video={video} editorial={!!editorial} active={!locked} muted={muted} rate={rate} clear={clear}
                         onToggleMute={() => setMuted(value => !value)} onTime={seconds => { playback.current = seconds; }} />
                 </div>
                 {!clear && <aside className="dv-details">
@@ -239,6 +242,7 @@ export function DesktopVideoViewer({
                     </div>
                     {video.category && <span className="dv-category">{video.category}</span>}
                     <h1 className="dv-title" key={video.id}>{video.title}</h1>
+                    {editorial?.credit && <p className="dv-credit">Footage by {editorial.credit}</p>}
                     {video.hashtag && <p className="dv-hashtag">#{video.hashtag}</p>}
                     <div className="dv-actions">
                         <button aria-label={video.isLiked ? 'Unlike' : 'Like'} aria-pressed={video.isLiked} onClick={() => onLike(video.id)}>
@@ -279,4 +283,62 @@ export function DesktopVideoViewer({
     </Modal>;
 }
 
-const css = "\n.dv-root{height:100%;height:100dvh;width:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--dv-bg);color:var(--dv-ink);font-family:Inter_400Regular,Inter,system-ui,sans-serif;outline:none;position:relative}\n.dv-root,.dv-root *{box-sizing:border-box}\n.dv-root button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}\n.dv-root button:disabled{opacity:.3;cursor:default}\n.dv-root button:focus-visible,.dv-root input:focus-visible{outline:2px solid var(--dv-accent);outline-offset:3px}\n.dv-icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}\n.dv-header{width:100%;max-width:1520px;min-height:76px;padding:12px 32px;display:flex;align-items:center;justify-content:space-between;gap:24px;align-self:center;flex-shrink:0}\n.dv-header-leading,.dv-tabs,.dv-navigation{display:flex;align-items:center;gap:12px}\n.dv-tabs{gap:20px}.dv-tabs button{font-size:14px;color:var(--dv-sub);padding:12px 0}\n.dv-tabs button[aria-current=page]{font-weight:600;color:var(--dv-ink)}\n.dv-control{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;flex-shrink:0}\n.dv-root .dv-control:hover,.dv-root .dv-step:hover:not(:disabled){background:var(--dv-soft)}\n.dv-position{font-size:12px;font-variant-numeric:tabular-nums;min-width:60px;margin-right:8px}.dv-position span{color:var(--dv-sub)}\n.dv-step{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 12px;border-radius:12px;font-size:12px!important}\n.dv-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:30px;width:100%;max-width:1520px;align-self:center;flex:1;min-height:0;padding:0 32px 24px}\n.dv-media{min-width:0;min-height:0;display:flex;overscroll-behavior:contain}\n.dv-player{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}\n.dv-canvas{display:flex;flex:1;min-height:0;position:relative;overflow:hidden;border-radius:16px;background:var(--dv-stage)}\n.dv-canvas video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--dv-stage);cursor:pointer}\n.dv-player-controls{display:flex;align-items:center;gap:8px;min-height:58px;flex-shrink:0}\n.dv-seek{flex:1;min-width:0;height:4px;margin:0 12px;accent-color:var(--dv-accent);cursor:pointer}\n.dv-time{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:4px}.dv-time span{color:var(--dv-sub)}\n.dv-play-overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(20,30,45,.65)!important;color:#fff!important}\n.dv-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:10px;align-items:center;font-size:12px;background:var(--dv-bg);padding:12px 16px;border-radius:12px;pointer-events:none}\n.dv-spinner{width:15px;height:15px;border:2px solid var(--dv-soft);border-top-color:var(--dv-accent);border-radius:50%;animation:dv-spin .8s linear infinite}\n@keyframes dv-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.dv-spinner{animation:none}}\n.dv-message{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--dv-stage);font-size:13px;text-align:center;padding:24px}.dv-message>span{color:var(--dv-sub)}\n.dv-retry{padding:10px 18px!important;background:var(--dv-soft)!important;border-radius:10px}\n.dv-details{display:flex;flex-direction:column;min-width:0;min-height:0;padding:16px 0 4px;overflow:auto;overscroll-behavior:contain}\n.dv-author-row{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:28px}\n.dv-author{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;font-size:12px!important;font-weight:600!important;opacity:1!important}\n.dv-author>span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n.dv-avatar{width:34px;height:34px;border-radius:50%;background:var(--dv-soft);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;flex-shrink:0;color:var(--dv-accent)}\n.dv-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n.dv-category{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:var(--dv-accent);margin-bottom:12px}\n.dv-title{font-family:Outfit_600SemiBold,Inter,system-ui,sans-serif;font-size:25px;line-height:1.2;letter-spacing:-.6px;font-weight:600;margin:0;overflow-wrap:anywhere}\n.dv-hashtag{font-size:12px;line-height:1.5;color:var(--dv-sub);margin:12px 0 0}\n.dv-actions{display:flex;align-items:center;gap:8px;margin-top:24px;margin-bottom:24px}\n.dv-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;border-radius:10px;font-size:12px!important}\n.dv-actions button:hover{background:var(--dv-soft)}.dv-actions button[aria-pressed=true]{color:var(--dv-accent)}\n.dv-star{font-size:26px;line-height:1}\n.dv-orvelis{display:flex;align-items:center;gap:12px;padding:14px 0!important;text-align:left;width:100%}\n.dv-orvelis>span{display:flex;flex:1;flex-direction:column;gap:4px}.dv-orvelis strong{font-size:12px;font-weight:600}.dv-orvelis small{font-size:11px;color:var(--dv-sub)}\n.dv-details-bottom{margin-top:auto;padding-top:32px}\n.dv-comment{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;border-radius:14px;padding:12px 14px!important;background:var(--dv-soft)!important;font-size:12px!important;color:var(--dv-sub)!important}\n.dv-hint{font-size:10px;line-height:1.7;color:var(--dv-sub);margin:14px 0 0}.dv-hint kbd{font-family:inherit;font-size:12px;margin:0 2px}\n.dv-clear .dv-layout{grid-template-columns:minmax(0,1fr);max-width:none;padding:12px}.dv-clear .dv-canvas{border-radius:0}\n.dv-restore{position:absolute;right:24px;top:24px;z-index:10;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--dv-bg)!important}\n.dv-empty{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px}\n@media(max-width:1050px){.dv-header{padding-left:20px;padding-right:20px}.dv-layout{grid-template-columns:minmax(0,1fr) 250px;gap:22px;padding-left:20px;padding-right:20px}.dv-title{font-size:22px}.dv-header .dv-step span{display:none}.dv-header .dv-step{width:42px;padding:0}.dv-navigation{gap:4px}}\n";
+const css = `
+.dv-root{height:100%;height:100dvh;width:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--dv-bg);color:var(--dv-ink);font-family:Inter_400Regular,Inter,system-ui,sans-serif;outline:none;position:relative}
+.dv-root,.dv-root *{box-sizing:border-box}
+.dv-root button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.dv-root button:disabled{opacity:.3;cursor:default}
+.dv-root button:focus-visible,.dv-root input:focus-visible{outline:2px solid var(--dv-accent);outline-offset:3px}
+.dv-icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.dv-header{width:100%;max-width:1520px;min-height:76px;padding:12px 32px;display:flex;align-items:center;justify-content:space-between;gap:24px;align-self:center;flex-shrink:0}
+.dv-header-leading,.dv-tabs,.dv-navigation{display:flex;align-items:center;gap:12px}
+.dv-tabs{gap:20px}.dv-tabs button{font-size:14px;color:var(--dv-sub);padding:12px 0}
+.dv-tabs button[aria-current=page]{font-weight:600;color:var(--dv-ink)}
+.dv-control{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;flex-shrink:0}
+.dv-root .dv-control:hover,.dv-root .dv-step:hover:not(:disabled){background:var(--dv-soft)}
+.dv-position{font-size:12px;font-variant-numeric:tabular-nums;min-width:60px;margin-right:8px}.dv-position span{color:var(--dv-sub)}
+.dv-step{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 12px;border-radius:12px;font-size:12px!important}
+.dv-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:30px;width:100%;max-width:1520px;align-self:center;flex:1;min-height:0;padding:0 32px 24px}
+.dv-media{min-width:0;min-height:0;display:flex;overscroll-behavior:contain}
+.dv-player{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden;border-radius:16px;background:#11151b;color:#edf2f7}
+.dv-canvas{flex:1;min-height:0;position:relative;display:grid;place-items:center;container-type:size;overflow:hidden;background:#090b0e}
+.dv-frame{position:relative;width:100%;height:100%;overflow:hidden}
+.dv-frame video{display:block;width:100%;height:100%;object-fit:contain;cursor:pointer}
+/* This editorial batch wraps centered 16:9 footage inside a portrait export. */
+.dv-footage{width:min(100%,177.77778cqh);height:auto;aspect-ratio:16/9}
+.dv-footage video{position:absolute;inset:0;object-fit:cover;object-position:center}
+.dv-player-controls{display:flex;align-items:center;gap:6px;padding:0 18px 0 10px;min-height:48px;flex-shrink:0}
+.dv-player-controls .dv-control:hover{background:#29303a}
+.dv-player-controls .dv-control:focus-visible,.dv-seek:focus-visible{outline-color:#b2d4fa}
+.dv-seek{flex:1;min-width:0;height:18px;margin:0 12px;accent-color:#acc9ea;cursor:pointer}
+.dv-time{font:500 12px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}.dv-time span{color:#a5b0bc}
+.dv-play-overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(20,30,45,.65)!important;color:#fff!important}
+.dv-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:10px;align-items:center;font-size:12px;background:#202630;color:#edf2f7;padding:12px 16px;border-radius:12px;pointer-events:none}
+.dv-spinner{width:15px;height:15px;border:2px solid var(--dv-soft);border-top-color:var(--dv-accent);border-radius:50%;animation:dv-spin .8s linear infinite}
+@keyframes dv-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.dv-spinner{animation:none}}
+.dv-message{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#11151b;color:#edf2f7;font-size:13px;text-align:center;padding:24px}.dv-message>span{color:#b4beca}
+.dv-retry{padding:10px 18px!important;background:#2d3845!important;border-radius:10px}
+.dv-details{display:flex;flex-direction:column;min-width:0;min-height:0;padding:16px 0 4px;overflow:auto;overscroll-behavior:contain}
+.dv-author-row{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:28px}
+.dv-author{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;font-size:12px!important;font-weight:600!important;opacity:1!important}
+.dv-author>span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dv-avatar{width:34px;height:34px;border-radius:50%;background:var(--dv-soft);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;flex-shrink:0;color:var(--dv-accent)}
+.dv-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dv-category{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:var(--dv-accent);margin-bottom:12px}
+.dv-credit{font-size:12px;line-height:1.55;color:var(--dv-sub);margin:12px 0 0}
+.dv-title{font-family:Outfit_600SemiBold,Inter,system-ui,sans-serif;font-size:clamp(24px,2vw,32px);line-height:1.12;letter-spacing:-.035em;text-wrap:balance;font-weight:600;margin:0;overflow-wrap:anywhere}
+.dv-hashtag{font-size:12px;line-height:1.5;color:var(--dv-sub);margin:12px 0 0}
+.dv-actions{display:flex;align-items:center;gap:8px;margin-top:24px;margin-bottom:24px}
+.dv-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;border-radius:10px;font-size:12px!important}
+.dv-actions button:hover{background:var(--dv-soft)}.dv-actions button[aria-pressed=true]{color:var(--dv-accent)}
+.dv-star{font-size:26px;line-height:1}
+.dv-orvelis{display:flex;align-items:center;gap:12px;padding:14px 0!important;text-align:left;width:100%}
+.dv-orvelis>span{display:flex;flex:1;flex-direction:column;gap:4px}.dv-orvelis strong{font-size:12px;font-weight:600}.dv-orvelis small{font-size:11px;color:var(--dv-sub)}
+.dv-details-bottom{margin-top:auto;padding-top:32px}
+.dv-comment{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;border-radius:14px;padding:12px 14px!important;background:var(--dv-soft)!important;font-size:12px!important;color:var(--dv-sub)!important}
+.dv-hint{font-size:10px;line-height:1.7;color:var(--dv-sub);margin:14px 0 0}.dv-hint kbd{font-family:inherit;font-size:12px;margin:0 2px}
+.dv-clear .dv-layout{grid-template-columns:minmax(0,1fr);max-width:none;padding:12px}.dv-clear .dv-player{border-radius:0}
+.dv-restore{position:absolute;right:24px;top:24px;z-index:10;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--dv-bg)!important}
+.dv-empty{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+@media(max-width:1050px){.dv-header{padding-left:20px;padding-right:20px}.dv-layout{grid-template-columns:minmax(0,1fr) 250px;gap:22px;padding-left:20px;padding-right:20px}.dv-title{font-size:22px}.dv-header .dv-step span{display:none}.dv-header .dv-step{width:42px;padding:0}.dv-navigation{gap:4px}}
+`;
