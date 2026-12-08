@@ -72,6 +72,13 @@ export function OrvelisClipStage({ clip, analysis, analysisState, selected, onSe
         return () => { alive = false; };
     }, [clip, recent]);
 
+    useEffect(() => {
+        const video = videoRef.current;
+        if (video && video.readyState >= 1 && selected != null) {
+            video.currentTime = selected;
+        }
+    }, [selected, clip?.id]);
+
     const seek = (seconds: number) => {
         const v = videoRef.current;
         if (v && typeof v.currentTime === 'number') {
@@ -107,7 +114,11 @@ export function OrvelisClipStage({ clip, analysis, analysisState, selected, onSe
                                 playsInline: true,
                                 controls: false,
                                 onTimeUpdate: (e: any) => setNow(e.currentTarget.currentTime || 0),
-                                onLoadedMetadata: (e: any) => setLength(e.currentTarget.duration || 0),
+                                onLoadedMetadata: (e: any) => {
+                                    const video = e.currentTarget;
+                                    setLength(video.duration || 0);
+                                    if (selected != null) video.currentTime = selected;
+                                },
                                 style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block', background: '#0B0C11' },
                                 'aria-label': clip.title,
                             })
@@ -256,7 +267,7 @@ function makeStyles(p: StagePalette) { return StyleSheet.create({
     picks: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
     pick: { width: '48%', aspectRatio: 4 / 5, overflow: 'hidden', backgroundColor: p.panel, borderWidth: 1, borderColor: p.line, justifyContent: 'flex-end', padding: 10 },
     pickOn: { borderColor: p.accent },
-    pickShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(11, 12, 17, 0.35)' },
+    pickShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(11, 12, 17, 0.35)' },
     pickBadge: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 7, paddingVertical: 4, backgroundColor: p.accent },
     pickBadgeText: { color: p.stage, fontSize: 11, fontWeight: '700' },
     pickTitle: { color: '#F1F4FA', fontSize: 13, lineHeight: 17, fontWeight: '700' },
