@@ -24,7 +24,9 @@
     "test:orvelis": "node scripts/test-orvelis.cjs",
     "test:insights": "node --experimental-strip-types --test tests/insights-content.test.mjs",
     "build:web": "expo export --platform web --output-dir datariot-xyz && node scripts/prepare-web-export.cjs",
-    "test:circle": "node tests/circle-feed.test.cjs"
+    "test:circle": "node tests/circle-feed.test.cjs",
+    "test:feed-mix": "node --experimental-strip-types --test tests/topic-spread.test.mjs tests/open-videos-import.test.mjs",
+    "import:open-videos": "node scripts/import-open-videos.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/audiowide": "^0.4.1",

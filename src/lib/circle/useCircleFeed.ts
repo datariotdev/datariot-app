@@ -5,6 +5,7 @@ import type { Video } from '../supabase/hooks/useVideos';
 import { ANIMATED_SHORTS_CATEGORY } from '../constants/categories';
 import { encodeVideoUrl } from '../utils/url';
 import { isDatariotVideoUrl } from '../utils/feed';
+import { footageSource, spreadTopics } from '../utils/topicSpread';
 
 export type CircleMode = 'explore' | 'following' | 'saved';
 const PAGE_SIZE = 18;
@@ -128,7 +129,15 @@ export function useCircleFeed(mode: CircleMode, category: string | null, search:
                     isLiked: false, isSaved: false, isFollowing: false,
                 }];
             });
-            setVideos(previous => replace ? formatted : [...new Map([...previous, ...formatted].map(video => [video.id, video])).values()]);
+            // Explore with no topic picked mixes topics and sources, so the grid isn't one subject in a row
+            const mix = mode === 'explore' && !category && !term;
+            const keys = (v: Video) => ({ topic: v.category, source: footageSource(v.description) ?? v.authorId });
+            setVideos(previous => {
+                if (replace) return mix ? spreadTopics(formatted, keys) : formatted;
+                const known = new Set(previous.map(v => v.id));
+                const fresh = formatted.filter(v => !known.has(v.id));
+                return [...previous, ...(mix ? spreadTopics(fresh, keys, previous.slice(-1).map(keys)) : fresh)];
+            });
             page.current = nextPage;
             setHasMore(rows.length === PAGE_SIZE);
         } catch (err) {

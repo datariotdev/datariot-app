@@ -1,4 +1,4 @@
-/** The November editorial batch has 16:9 footage centred in a 9:16 export. */
+/** Editorial clips (the November batch and the open-licence imports) have 16:9 footage centred in a 9:16 export. */
 export const EDITORIAL_FOOTAGE_INSET = (1 - (9 / 16) / (16 / 9)) / 2 * 100;
 
 export interface EditorialFrameLayout {
@@ -38,7 +38,7 @@ export function editorialPresentation(videoUrl: string, description = '') {
     try {
         const url = new URL(videoUrl);
         if (url.hostname !== 'uycrtobdewnscwazshcu.supabase.co' ||
-            !/^\/storage\/v1\/object\/(?:public|sign)\/videos\/editorial\/hd-2026-11\/\d{3}\.mp4$/.test(url.pathname)) return null;
+            !/^\/storage\/v1\/object\/(?:public|sign)\/videos\/editorial\/(?:hd-2026-11\/\d{3}|open\/(?:eso|esahubble)\/[a-z0-9-]+)\.mp4$/.test(url.pathname)) return null;
     } catch {
         return null;
     }

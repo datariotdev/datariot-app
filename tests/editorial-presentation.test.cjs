@@ -23,6 +23,12 @@ test('editorialPresentation parses editorial batch URLs and extracts footage cre
     assert.equal(parsed?.context, 'A test firing of a 3D-printed thrust chamber.');
     assert.equal(parsed?.credit, 'NASA Marshall Space Flight Center');
     assert.equal(editorialPresentation('https://example.com/regular.mp4', 'Regular video'), null);
+    const open = editorialPresentation(
+        'https://uycrtobdewnscwazshcu.supabase.co/storage/v1/object/public/videos/editorial/open/eso/eso2615b.mp4',
+        'The youngest "dead" galaxy yet found.\nFootage: ESO/L. Calçada · CC BY 4.0',
+    );
+    assert.equal(open?.credit, 'ESO/L. Calçada · CC BY 4.0');
+    assert.equal(editorialPresentation('https://uycrtobdewnscwazshcu.supabase.co/storage/v1/object/public/videos/editorial/open/other/x.mp4', 'x'), null);
 });
 
 test('getEditorialFrameLayout locates 16:9 footage inside 9:16 editorial export on 20:9 mobile', () => {

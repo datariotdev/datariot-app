@@ -4,6 +4,10 @@ import { useAuth } from './useAuth';
 import { encodeVideoUrl } from '../../utils/url';
 import { isDatariotVideoUrl } from '../../utils/feed';
 import { ANIMATED_SHORTS_CATEGORY, ANIMATED_SHORTS_ENABLED } from '../../constants/categories';
+import { footageSource, spreadTopics } from '../../utils/topicSpread';
+
+// the main feeds mix topics and sources; a profile, a search or one category keeps its own order
+const spreadKeys = (v: Video) => ({ topic: v.category, source: footageSource(v.description) ?? v.authorId });
 
 export interface Video {
     id: string;
@@ -294,13 +298,14 @@ export function useVideos({ type, userId, videoId, searchQuery, hashtag, categor
                 console.log('[useVideos] Fetched URLs:', formattedVideos.map((v: Video) => v.videoUrl));
             }
 
+            const mixFeed = (type === 'trending' || type === 'ai') && !category && !searchQuery && !hashtag && !videoId;
             if (isRefresh) {
-                setVideos(formattedVideos);
+                setVideos(mixFeed ? spreadTopics(formattedVideos, spreadKeys) : formattedVideos);
             } else {
                 setVideos(prev => {
                     const existingIds = new Set(prev.map(v => v.id));
                     const newUnique = formattedVideos.filter((v: Video) => !existingIds.has(v.id));
-                    return [...prev, ...newUnique];
+                    return [...prev, ...(mixFeed ? spreadTopics(newUnique, spreadKeys, prev.slice(-1).map(spreadKeys)) : newUnique)];
                 });
             }
 
